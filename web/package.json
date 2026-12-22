@@ -19,10 +19,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@lndrstrll/pomuku-auth": "^0.1.1",
-    "@lndrstrll/pomuku-data": "^0.1.1",
-    "@lndrstrll/pomuku-i18n": "^0.1.1",
-    "@lndrstrll/pomuku-ui": "^0.1.1",
+    "@lndrstrll/pomuku-auth": "^0.2.0",
+    "@lndrstrll/pomuku-data": "^0.2.0",
+    "@lndrstrll/pomuku-i18n": "^0.2.0",
+    "@lndrstrll/pomuku-ui": "^0.2.0",
     "@tailwindcss/vite": "^4.3.3",
     "lucide-react": "^1.27.0",
     "mermaid": "^11.16.0",

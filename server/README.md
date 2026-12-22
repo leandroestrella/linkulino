@@ -154,14 +154,16 @@ from Cloudflare's own logs (`npm run measure`), with 227 expenses and 7 trips:
 | `GET /history` (100 entries) | 4 ms | 103 | 0 |
 | a save, with the push to the sheet that follows it | 13 ms, 25 at most | about 12 | about 9 |
 | a visit, the last look at the sheet recent | 0 ms | 0 | 0 |
-| a pull of the `Spese` tab, nothing changed | 11–35 ms | two per expense | 1 |
+| a pull of the `Spese` tab, 50 expenses per request, nothing changed | 5–10 ms | two per expense looked at | 1 |
 | a pull of `Viaggi`, `Categorie` or `Users` | 5–10 ms | 7–22 | 1 |
 | the first import, 100 expenses per request | not measured | | about 500 |
 
-A save with its push, and a pull of the `Spese` tab, take more CPU than the plan
-allows. Cloudflare let every request finish (it tolerates occasional overruns),
-a pull only runs when the sheet has changed, and a household saves a handful of
-expenses a day. A ledger several times this size, or a sheet edited all day,
+A save with its push takes more CPU than the plan allows. A pull looks at 50 rows
+of a tab per request, so the `Spese` tab takes several requests: pulled whole it
+took 11–35 ms. The first request a new copy of the Worker answers costs 7–15 ms
+more, whatever it does. Cloudflare let every request finish (it tolerates
+occasional overruns), a pull only runs when the sheet has changed, and a
+household saves a handful of expenses a day. A ledger several times this size, or a sheet edited all day,
 should expect to need the paid plan.
 
 ## Commands

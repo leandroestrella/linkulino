@@ -1,0 +1,2 @@
+ALTER TABLE tokens ADD COLUMN written_on TEXT;
+ALTER TABLE tokens ADD COLUMN rows_written INTEGER NOT NULL DEFAULT 0;

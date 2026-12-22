@@ -48,13 +48,13 @@ function syncNowRemovingMissing() {
  * app has waiting and looks at one tab, a limited number of rows at a time, so
  * a first import of a large sheet takes several.
  * @param {string} query '' or '?missing=remove'
- * @return {{ok: boolean, rounds: number, added: number, applied: number, removed: number, issues: number, error: string}}
+ * @return {{ok: boolean, rounds: number, added: number, applied: number, removed: number, issues: number, validationTab: string, error: string}}
  */
 function runSync_(query) {
   var properties = PropertiesService.getScriptProperties()
   var url = properties.getProperty('SYNC_URL')
   var secret = properties.getProperty('SYNC_SECRET')
-  var total = { ok: false, rounds: 0, added: 0, applied: 0, removed: 0, issues: 0, error: '' }
+  var total = { ok: false, rounds: 0, added: 0, applied: 0, removed: 0, issues: 0, validationTab: 'Validation', error: '' }
   if (!url || !secret) {
     total.error = 'set the SYNC_URL and SYNC_SECRET script properties first'
     return total
@@ -82,6 +82,7 @@ function runSync_(query) {
     total.applied += body.pulled.applied
     total.removed += body.pulled.removed
     total.issues += body.pulled.issues
+    if (body.validationTab) total.validationTab = body.validationTab
     if (body.done) {
       total.ok = true
       return total
@@ -102,7 +103,7 @@ function report_(total) {
   if (total.applied) parts.push(total.applied + ' changed')
   if (total.removed) parts.push(total.removed + ' removed')
   var message = parts.length ? 'Taken from this sheet: ' + parts.join(', ') + '.' : 'Nothing here was new to the app.'
-  if (total.issues) message += ' Some values could not be taken; see the Validation tab.'
+  if (total.issues) message += ' Some values could not be taken; see the ' + total.validationTab + ' tab.'
   SpreadsheetApp.getActive().toast(message, 'Sync', 8)
 }
 
