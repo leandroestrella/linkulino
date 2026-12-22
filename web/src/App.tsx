@@ -143,7 +143,7 @@ function Layout({ children }: { children: ReactNode }) {
             title={t('nav.portfolio')}
             className="opacity-70 transition-opacity hover:opacity-100"
           >
-            <img src="https://www.leandroestrella.com/img/favicon.ico" alt="" className="size-6 rounded-sm" />
+            <img src="https://www.leandroestrella.com/favicon.ico" alt="" className="size-6 rounded-sm" />
           </a>
         ),
         center: (
