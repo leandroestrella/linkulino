@@ -59,6 +59,8 @@ export interface Trip {
   startDate: string
   /** ISO `YYYY-MM-DD`. */
   endDate: string
+  /** The name of the participant travelling alone; '' when everyone goes. */
+  traveller: string
 }
 
 /** Fields accepted when creating a trip. The backend makes its `id` from `name`. */

@@ -9,6 +9,7 @@ import {
   getCategories,
   getExpenses,
   getParticipants,
+  getTrips,
   updateExpense,
 } from '@/api/client'
 import type { Category, Participant } from '@/api/types'
@@ -38,22 +39,8 @@ import {
 import { PersonIcon } from '@/components/PersonName'
 import { useAdminAction } from '@/hooks/useAdminAction'
 import { todayIso as today } from '@/lib/date'
-import { defaultPayer } from '@/lib/participants'
-
-/** Splits 100% evenly across participants, rounding the remainder onto the first one. */
-function evenSplit(participants: Participant[]): Record<string, number> {
-  if (participants.length === 0) return {}
-  const share = Math.floor(100 / participants.length)
-  const remainder = 100 - share * participants.length
-  return Object.fromEntries(
-    participants.map((p, i) => [p.name, i === 0 ? share + remainder : share]),
-  )
-}
-
-/** 100% for one participant, 0 for everyone else. */
-function soloSplit(participants: Participant[], name: string): Record<string, number> {
-  return Object.fromEntries(participants.map((p) => [p.name, p.name === name ? 100 : 0]))
-}
+import { signedInOrFirst } from '@/lib/participants'
+import { defaultSplit, evenSplit, sameSplit, soloSplit } from '@/lib/splits'
 
 /**
  * Which preset chip (if any) the current split matches — 'even', a
@@ -61,11 +48,9 @@ function soloSplit(participants: Participant[], name: string): Record<string, nu
  * so editing an existing expense opens straight into the right mode.
  */
 function matchSplitMode(splits: Record<string, number>, participants: Participant[]): string {
-  const isMatch = (preset: Record<string, number>) =>
-    participants.every((p) => Math.round(splits[p.name] ?? 0) === Math.round(preset[p.name] ?? 0))
-  if (isMatch(evenSplit(participants))) return 'even'
+  if (sameSplit(splits, evenSplit(participants), participants)) return 'even'
   for (const p of participants) {
-    if (isMatch(soloSplit(participants, p.name))) return p.name
+    if (sameSplit(splits, soloSplit(participants, p.name), participants)) return p.name
   }
   return 'custom'
 }
@@ -87,6 +72,9 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
   const [amount, setAmount] = useState('')
   const [splits, setSplits] = useState<Record<string, number>>({})
   const [splitMode, setSplitMode] = useState('even')
+  // Hidden on a solo trip, where every expense is the traveller's. An expense
+  // that kept another split from before the trip was solo still shows it.
+  const [showSplit, setShowSplit] = useState(true)
   const [recurring, setRecurring] = useState(false)
   const [notes, setNotes] = useState('')
   const { run, busy, error, setError } = useAdminAction()
@@ -103,8 +91,10 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
       getParticipants(),
       getCategories(),
       mode === 'edit' && id ? getExpenses(tripId) : Promise.resolve(null),
+      tripId ? getTrips() : Promise.resolve([]),
     ])
-      .then(([p, c, expenses]) => {
+      .then(([p, c, expenses, trips]) => {
+        const traveller = trips.find((trip) => trip.id === tripId)?.traveller ?? ''
         setParticipants(p)
         setCategories(c)
         const existing = expenses?.find((e) => e.id === id)
@@ -116,11 +106,13 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
           setAmount(String(existing.amount))
           setSplits(existing.splits)
           setSplitMode(matchSplitMode(existing.splits, p))
+          setShowSplit(!traveller || !sameSplit(existing.splits, soloSplit(p, traveller), p))
           setRecurring(existing.recurring)
           setNotes(existing.notes)
         } else {
-          setSplits(evenSplit(p))
-          setSplitMode('even')
+          setSplits(defaultSplit(p, traveller))
+          setSplitMode(traveller || 'even')
+          setShowSplit(!traveller)
           setPayer(null)
           setCategory(c[0]?.name ?? '')
         }
@@ -131,7 +123,7 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
 
   // Worked out on render rather than set once, so it is right even if the
   // session is known only after the form has loaded.
-  const payer = chosenPayer ?? defaultPayer(participants, participantName)
+  const payer = chosenPayer ?? signedInOrFirst(participants, participantName)
 
   const splitTotal = Object.values(splits).reduce((sum, v) => sum + v, 0)
 
@@ -317,65 +309,67 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label>{t('form.splitPercent')}</Label>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={splitMode === 'even' ? 'default' : 'outline'}
-                  onClick={() => {
-                    setSplits(evenSplit(participants))
-                    setSplitMode('even')
-                  }}
-                >
-                  {t('form.splitEven')}
-                </Button>
-                {participants.map((p) => (
+            {showSplit && (
+              <div className="flex flex-col gap-1.5">
+                <Label>{t('form.splitPercent')}</Label>
+                <div className="flex flex-wrap gap-2">
                   <Button
-                    key={p.name}
                     type="button"
                     size="sm"
-                    variant={splitMode === p.name ? 'default' : 'outline'}
+                    variant={splitMode === 'even' ? 'default' : 'outline'}
                     onClick={() => {
-                      setSplits(soloSplit(participants, p.name))
-                      setSplitMode(p.name)
+                      setSplits(evenSplit(participants))
+                      setSplitMode('even')
                     }}
                   >
-                    {p.name} 100%
+                    {t('form.splitEven')}
                   </Button>
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={splitMode === 'custom' ? 'default' : 'outline'}
-                  onClick={() => setSplitMode('custom')}
-                >
-                  {t('form.splitCustom')}
-                </Button>
-              </div>
-              {splitMode === 'custom' && (
-                <div className="flex gap-3 pt-1">
                   {participants.map((p) => (
-                    <div key={p.name} className="flex flex-1 items-center gap-2">
-                      <span className="text-muted-foreground w-16 shrink-0 text-sm">{p.name}</span>
-                      <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={splits[p.name] ?? 0}
-                        onChange={(e) => handleSplitChange(p.name, e.target.value)}
-                      />
-                    </div>
+                    <Button
+                      key={p.name}
+                      type="button"
+                      size="sm"
+                      variant={splitMode === p.name ? 'default' : 'outline'}
+                      onClick={() => {
+                        setSplits(soloSplit(participants, p.name))
+                        setSplitMode(p.name)
+                      }}
+                    >
+                      {p.name} 100%
+                    </Button>
                   ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={splitMode === 'custom' ? 'default' : 'outline'}
+                    onClick={() => setSplitMode('custom')}
+                  >
+                    {t('form.splitCustom')}
+                  </Button>
                 </div>
-              )}
-              {Math.round(splitTotal) !== 100 && (
-                <p className="text-destructive text-sm">
-                  {t('form.splitTotalWarning', { total: splitTotal })}
-                </p>
-              )}
-            </div>
+                {splitMode === 'custom' && (
+                  <div className="flex gap-3 pt-1">
+                    {participants.map((p) => (
+                      <div key={p.name} className="flex flex-1 items-center gap-2">
+                        <span className="text-muted-foreground w-16 shrink-0 text-sm">{p.name}</span>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={splits[p.name] ?? 0}
+                          onChange={(e) => handleSplitChange(p.name, e.target.value)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {Math.round(splitTotal) !== 100 && (
+                  <p className="text-destructive text-sm">
+                    {t('form.splitTotalWarning', { total: splitTotal })}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="notes">{t('form.notes')}</Label>

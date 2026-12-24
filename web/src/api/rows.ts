@@ -61,12 +61,25 @@ export function expenseFields(input: ExpenseInput, people: ParticipantRow[], tri
   }
 }
 
-export function toTrip(row: Loose<TripRow>): Trip {
-  return { id: row.id, name: row.name ?? '', emoji: row.emoji ?? '', startDate: row.startDate ?? '', endDate: row.endDate ?? '' }
+export function toTrip(row: Loose<TripRow>, people: ParticipantRow[]): Trip {
+  return {
+    id: row.id,
+    name: row.name ?? '',
+    emoji: row.emoji ?? '',
+    startDate: row.startDate ?? '',
+    endDate: row.endDate ?? '',
+    traveller: people.find((person) => person.persona === row.traveller)?.name ?? '',
+  }
 }
 
-export function tripFields(trip: NewTrip): Fields<TripRow> {
-  return { name: trip.name.trim(), emoji: trip.emoji.trim() || '🧳', startDate: trip.startDate || null, endDate: trip.endDate || null }
+export function tripFields(trip: NewTrip, people: ParticipantRow[]): Fields<TripRow> {
+  return {
+    name: trip.name.trim(),
+    emoji: trip.emoji.trim() || '🧳',
+    startDate: trip.startDate || null,
+    endDate: trip.endDate || null,
+    traveller: people.find((person) => person.name === trip.traveller)?.persona ?? null,
+  }
 }
 
 export function toCategory(row: Loose<CategoryRow>): Category {
@@ -142,7 +155,14 @@ export function toHistory(entries: LogEntry[], expenses: Loose<ExpenseRow>[], tr
     const name = nameOf(people, persona)
     if (name) renamed[`split${persona}`] = `split ${name}`
   }
-  const readable = (changes: string) => changes.replace(/(^|; )([a-zA-Z]+): /g, (whole, lead: string, key: string) => (renamed[key] ? `${lead}${renamed[key]}: ` : whole))
+  const readable = (changes: string) =>
+    changes
+      // a trip's traveller is logged as A or B; nobody in particular means both go
+      .replace(/(^|; )traveller: ([AB]?) → ([AB]?)(?=;|$)/, (_whole, lead: string, was: string, is: string) => {
+        const who = (persona: string) => (persona ? (nameOf(people, persona as Persona) ?? persona) : people.map((person) => person.name).join(' + '))
+        return `${lead}traveller: ${who(was)} → ${who(is)}`
+      })
+      .replace(/(^|; )([a-zA-Z]+): /g, (whole, lead: string, key: string) => (renamed[key] ? `${lead}${renamed[key]}: ` : whole))
 
   return entries.flatMap((entry): HistoryEntry[] => {
     const entity = ENTITIES[entry.entity as keyof typeof ENTITIES]

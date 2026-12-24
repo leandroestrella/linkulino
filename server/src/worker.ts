@@ -9,6 +9,7 @@
  *   GET    /runway        a person — their own runway settings
  *   PATCH  /runway        a person — changes their own runway settings
  *   DELETE /trips/:id     signed in — removes a trip and every expense on it
+ *   POST   /trips/:id/split  signed in — resets the shares of every expense on a trip
  *   POST   /recurring     an admin — this month's recurring expenses, by hand
  *
  * Nothing is public: every read and write needs someone from the `Users` tab.
@@ -20,7 +21,7 @@ import {
   type AppContext, type AppOptions, type Change, type Database, type Env, type Statement, type Writer,
 } from '@lndrstrll/pomuku-server'
 import { expensesToRecreate } from './recurring.js'
-import { PERSONAS, schema, type ExpenseRow, type Persona } from './schema.js'
+import { PERSONAS, schema, tripShares, type ExpenseRow, type Persona } from './schema.js'
 
 /** A participant as the SPA shows them. The email never leaves the backend. */
 export interface Participant {
@@ -31,6 +32,21 @@ export interface Participant {
 
 /** Who the history log names for expenses nobody typed: the monthly recurring ones. */
 const SELF: Writer = { name: 'linkulino', kind: 'token' }
+
+/** A write's history entry and its place in the queue for the sheet, each made only if the statement before it changed a row. */
+function trail(at: string, actor: Writer, action: 'update' | 'delete', entity: string, id: string, label: string, changes: string): Statement[] {
+  return [
+    {
+      sql: `INSERT INTO history (at, actor, actor_kind, action, entity, entity_id, label, changes)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
+      params: [at, actor.name, actor.kind, action, entity, id, label || id, changes],
+    },
+    {
+      sql: 'INSERT INTO outbox (entity, entity_id, op, at) SELECT ?, ?, ?, ? WHERE changes() > 0',
+      params: [entity, id, action === 'delete' ? 'delete' : 'upsert', at],
+    },
+  ]
+}
 
 /** The app, with the parts a test replaces (the clock, Google, the sheet) left open. */
 export function linkulino(overrides: Partial<AppOptions<typeof schema, Env>> = {}) {
@@ -118,12 +134,7 @@ export function linkulino(overrides: Partial<AppOptions<typeof schema, Env>> = {
         const at = now().toISOString()
         const removal = (entity: string, row: { id: string; rev: number }, label: string, fields: string[]): Statement[] => [
           { sql: `DELETE FROM ${entity} WHERE id = ? AND rev = ?`, params: [row.id, row.rev] },
-          {
-            sql: `INSERT INTO history (at, actor, actor_kind, action, entity, entity_id, label, changes)
-                  SELECT ?, ?, ?, 'delete', ?, ?, ?, ? WHERE changes() > 0`,
-            params: [at, actor.name, actor.kind, entity, row.id, label || row.id, diffFields(row, null, fields)],
-          },
-          { sql: "INSERT INTO outbox (entity, entity_id, op, at) SELECT ?, ?, 'delete', ? WHERE changes() > 0", params: [entity, row.id, at] },
+          ...trail(at, actor, 'delete', entity, row.id, label, diffFields(row, null, fields)),
         ]
         await c.var.db.batch([
           ...spent.flatMap((expense) => removal('expenses', expense, expenses.label?.(expense) ?? '', Object.keys(expenses.columns))),
@@ -131,6 +142,39 @@ export function linkulino(overrides: Partial<AppOptions<typeof schema, Env>> = {
         ])
         c.var.changes.push(...spent.map((expense): Change => ({ entity: 'expenses', id: expense.id, op: 'delete' })), { entity: 'trips', id, op: 'delete' })
         return c.json({ ok: true, expenses: spent.length })
+      })
+
+      /**
+       * Gives every expense on a trip the shares the trip calls for: all of it
+       * for whoever travels alone, half each otherwise. Custom shares are
+       * replaced. One transaction, with a history entry per expense changed;
+       * asking again changes nothing. Answers the rows it changed.
+       */
+      api.post('/trips/:id/split', async (c) => {
+        allow(c, 'member', 'write')
+        const actor = c.var.actor!
+        const id = c.req.param('id')
+        const trip = await store({ db: c.var.db, writer: null, now, changes: c.var.changes }, trips).get(id)
+        if (!trip) throw new ApiError(404, `no trips row with id ${id}`)
+        const shares = tripShares(trip.traveller)
+        const due = (await c.var.db.query('SELECT * FROM expenses WHERE trip = ?', [id])).rows
+          .map(reader(expenses))
+          .filter((expense) => expense.splitA !== shares.splitA || expense.splitB !== shares.splitB)
+        if (!due.length) return c.json({ ok: true, rows: [] })
+
+        const at = now().toISOString()
+        await c.var.db.batch(due.flatMap((expense) => [
+          {
+            sql: 'UPDATE expenses SET split_a = ?, split_b = ?, rev = rev + 1, updated_at = ? WHERE id = ? AND rev = ?',
+            params: [shares.splitA, shares.splitB, at, expense.id, expense.rev],
+          },
+          ...trail(at, actor, 'update', 'expenses', expense.id, expenses.label?.(expense) ?? '', diffFields(expense, { ...expense, ...shares }, ['splitA', 'splitB'])),
+        ]))
+        c.var.changes.push(...due.map((expense): Change => ({ entity: 'expenses', id: expense.id, op: 'upsert' })))
+        // Read back rather than assumed: an expense saved at the same moment keeps that save.
+        const ids = new Set(due.map((expense) => expense.id))
+        const rows = (await c.var.db.query('SELECT * FROM expenses WHERE trip = ?', [id])).rows.map(reader(expenses)).filter((row) => ids.has(row.id))
+        return c.json({ ok: true, rows })
       })
 
       /** The monthly run, asked for by hand: for a month the schedule missed, or to try it. */

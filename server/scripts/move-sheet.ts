@@ -26,7 +26,7 @@ import { nameId } from '../src/schema.ts'
 // --- the plan ---------------------------------------------------------------
 
 export const SPESE = ['ID', 'Data', 'Descrizione', 'Categoria', 'Pagato da', 'Importo (€)', 'Quota % A', 'Quota % B', 'Ricorrente', 'Note', 'Viaggio']
-export const VIAGGI = ['ID', 'Nome', 'Emoji', 'Inizio', 'Fine']
+export const VIAGGI = ['ID', 'Nome', 'Emoji', 'Inizio', 'Fine', 'Viaggiatore']
 
 const HOUSEHOLD_MARKER = 'casa'
 const TRIP_MARKER = 'viaggio'

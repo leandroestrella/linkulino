@@ -18,6 +18,7 @@
  * the pages have always had.
  */
 import { ApiError as BackendError, type Row, type TableClient } from '@lndrstrll/pomuku-data'
+import type { ExpenseRow } from '../../../server/src/schema'
 import { backend } from '@/backend'
 import {
   categoryFields, expenseFields, toCategory, toExpense, toHistory, toTrip, tripFields,
@@ -57,7 +58,8 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 export async function getTrips(): Promise<Trip[]> {
-  return (await backend().trips.list()).map(toTrip)
+  const [rows, people] = await Promise.all([backend().trips.list(), participantRows()])
+  return rows.map((row) => toTrip(row, people))
 }
 
 /** Every logged add/edit/delete action, newest first. */
@@ -111,13 +113,25 @@ export async function addCategory(category: NewCategory): Promise<Category> {
 
 /** Creates a trip; the backend makes its ID from its name, once. */
 export async function createTrip(trip: NewTrip): Promise<Trip> {
-  return toTrip(await backend().trips.create(tripFields(trip)))
+  const people = await participantRows()
+  return toTrip(await backend().trips.create(tripFields(trip, people)), people)
 }
 
-/** Updates an existing trip's name, emoji or dates. Its ID stays as it is. */
+/** Updates an existing trip's name, emoji, dates or traveller. Its ID and its expenses stay as they are. */
 export async function updateTrip(id: string, trip: NewTrip): Promise<Trip> {
+  const people = await participantRows()
   const { trips } = backend()
-  return toTrip(await trips.update(id, tripFields(trip), revOf(trips, id)))
+  return toTrip(await trips.update(id, tripFields(trip, people), revOf(trips, id)), people)
+}
+
+/**
+ * Gives every expense on a trip the split the trip calls for: 100% for whoever
+ * travels alone, even otherwise. The backend does them all as one.
+ */
+export async function resplitTrip(id: string): Promise<void> {
+  const { client, expenses } = backend()
+  const { rows } = await client.request<{ rows: ExpenseRow[] }>('POST', `/trips/${encodeURIComponent(id)}/split`)
+  for (const row of rows) expenses.keep(row)
 }
 
 /** Deletes a trip and every expense on it (the backend does both as one). */

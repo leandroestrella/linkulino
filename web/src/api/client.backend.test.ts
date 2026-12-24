@@ -16,7 +16,7 @@ const TABS: Record<string, Cell[][]> = {
     ['rent0001', 46266, 'affitto', 'Alloggio', 'maria', 700, 50, 50, true, 'landlord: mr. keys', ''],
     ['ferry001', 46185, 'traghetto', 'Trasporti', 'leandro', 120, 40, 60, '', '', 'cala-gonone'],
   ],
-  Viaggi: [['ID', 'Nome', 'Emoji', 'Inizio', 'Fine'], ['cala-gonone', 'cala gonone', '🐗', 46185, 46189]],
+  Viaggi: [['ID', 'Nome', 'Emoji', 'Inizio', 'Fine', 'Viaggiatore'], ['cala-gonone', 'cala gonone', '🐗', 46185, 46189]],
   Categorie: [['ID', 'Category', 'Emoji', 'Overhead'], ['alloggio', 'Alloggio', '🏠', true]],
   Users: [
     ['Email', 'Name', 'Icon', 'Enable Runway', 'Savings', 'Language', 'Role', 'Persona'],
@@ -73,7 +73,7 @@ describe('someone on the users tab, once signed in', () => {
       { id: 'rent0001', date: '2026-09-01', description: 'affitto', category: 'Alloggio', payer: 'maria', amount: 700, splits: { maria: 50, leandro: 50 }, recurring: true, notes: 'landlord: mr. keys' },
     ])
     expect(await api.getExpenses('cala-gonone')).toMatchObject([{ id: 'ferry001', splits: { maria: 40, leandro: 60 }, recurring: false }])
-    expect(await api.getTrips()).toEqual([{ id: 'cala-gonone', name: 'cala gonone', emoji: '🐗', startDate: '2026-06-12', endDate: '2026-06-16' }])
+    expect(await api.getTrips()).toEqual([{ id: 'cala-gonone', name: 'cala gonone', emoji: '🐗', startDate: '2026-06-12', endDate: '2026-06-16', traveller: '' }])
     expect(await api.getCategories()).toEqual([{ name: 'Alloggio', icon: '🏠', overhead: true }])
     // the whole table is read once, whichever trip is asked for
     expect(requests.filter((request) => request === 'GET /expenses')).toHaveLength(1)
@@ -98,8 +98,19 @@ describe('someone on the users tab, once signed in', () => {
     expect(sheet.tabs.Spese!.some((row) => row[0] === 'ferry001')).toBe(false)
   })
 
+  it('makes a trip solo, and gives its expenses to the traveller in the copies it keeps too', async () => {
+    const [trip] = await api.getTrips()
+    expect((await api.updateTrip(trip!.id, { ...trip!, traveller: 'leandro' })).traveller).toBe('leandro')
+    await api.resplitTrip(trip!.id)
+    const reads = requests.filter((request) => request === 'GET /expenses').length
+    expect((await api.getExpenses(trip!.id)).map((expense) => expense.splits)).toEqual([{ maria: 0, leandro: 100 }])
+    expect(requests.filter((request) => request === 'GET /expenses')).toHaveLength(reads)
+    await settle()
+    expect(sheet.tabs.Viaggi![1]![5]).toBe('B')
+  })
+
   it('creates a trip with an id a rename leaves alone, and deletes one with its expenses', async () => {
-    const trip = await api.createTrip({ name: 'København', emoji: '🌭', startDate: '2026-11-01', endDate: '2026-11-04' })
+    const trip = await api.createTrip({ name: 'København', emoji: '🌭', startDate: '2026-11-01', endDate: '2026-11-04', traveller: '' })
     expect(trip.id).toBe('kobenhavn')
     expect((await api.updateTrip(trip.id, { ...trip, name: 'copenhagen' })).id).toBe('kobenhavn')
     await api.deleteTrip('cala-gonone')

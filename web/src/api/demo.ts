@@ -10,7 +10,7 @@
  * a history log, so the activity page fills up as things are tried.
  */
 import { demoFetch } from '@lndrstrll/pomuku-data'
-import { nameId, PERSONAS } from '../../../server/src/schema'
+import { nameId, PERSONAS, tripShares } from '../../../server/src/schema'
 import { MOCK_CATEGORIES, MOCK_EXPENSES, MOCK_HISTORY, MOCK_PARTICIPANTS, MOCK_TRIP_EXPENSES, MOCK_TRIPS } from './mock'
 import { categoryFields, diffText, expenseFields, fieldsText, tripFields, type LogEntry, type ParticipantRow } from './rows'
 
@@ -53,7 +53,7 @@ export function demoBackend(): typeof fetch {
         ...MOCK_EXPENSES.map((expense) => ({ id: expense.id, ...expenseFields(expense, MOCK_PARTICIPANT_ROWS) })),
         ...Object.entries(MOCK_TRIP_EXPENSES).flatMap(([trip, expenses]) => expenses.map((expense) => ({ id: expense.id, ...expenseFields(expense, MOCK_PARTICIPANT_ROWS, trip) }))),
       ],
-      trips: MOCK_TRIPS.map((trip) => ({ id: trip.id, ...tripFields(trip) })),
+      trips: MOCK_TRIPS.map((trip) => ({ id: trip.id, ...tripFields(trip, MOCK_PARTICIPANT_ROWS) })),
       categories: MOCK_CATEGORIES.map((category) => ({ id: nameId(category.name), ...categoryFields(category) })),
     },
     routes: {
@@ -67,7 +67,7 @@ export function demoBackend(): typeof fetch {
     const request = new Request(input, init)
     const url = new URL(request.url)
     const api = url.pathname.replace(/\/api\/v1.*$/, '/api/v1')
-    const [, table = '', id] = url.pathname.slice(api.length).split('/').map(decodeURIComponent)
+    const [, table = '', id, action] = url.pathname.slice(api.length).split('/').map(decodeURIComponent)
     const { method } = request
     if (method === 'GET') return demo(request)
 
@@ -80,6 +80,24 @@ export function demoBackend(): typeof fetch {
 
     const rowsOf = async (name: string) => ((await (await demo(`${url.origin}${api}/${name}`)).json()) as { rows: Stored[] }).rows
     const before = id === undefined ? undefined : (await rowsOf(table)).find((row) => row.id === id)
+
+    // Every expense on a trip gets the shares the trip calls for.
+    if (table === 'trips' && action === 'split' && method === 'POST') {
+      if (!before) return Response.json({ ok: false, error: `no trips row with id ${id}` }, { status: 404 })
+      const shares = tripShares(before.traveller as string | null)
+      const rows: Stored[] = []
+      for (const expense of (await rowsOf('expenses')).filter((row) => row.trip === id)) {
+        const changes = diffText(expense, { ...expense, ...shares })
+        if (!changes) continue
+        const answer = await demo(`${url.origin}${api}/expenses/${encodeURIComponent(expense.id)}`, {
+          method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(shares),
+        })
+        const { row } = (await answer.json()) as { row: Stored }
+        record('update', 'expenses', row, changes)
+        rows.push(row)
+      }
+      return Response.json({ ok: true, rows })
+    }
 
     // A trip goes with every expense on it.
     if (table === 'trips' && method === 'DELETE' && before) {

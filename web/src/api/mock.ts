@@ -51,9 +51,9 @@ export const MOCK_CATEGORIES: Category[] = [
 ]
 
 export const MOCK_TRIPS: Trip[] = [
-  { id: 'seaside', name: 'seaside', emoji: '🏖️', startDate: daysFromToday(-80), endDate: daysFromToday(-73) },
-  { id: 'mountains', name: 'mountains', emoji: '🏔️', startDate: daysFromToday(-8), endDate: daysFromToday(6) },
-  { id: 'city-break', name: 'city break', emoji: '🎡', startDate: daysFromToday(100), endDate: daysFromToday(104) },
+  { id: 'seaside', name: 'seaside', emoji: '🏖️', startDate: daysFromToday(-80), endDate: daysFromToday(-73), traveller: '' },
+  { id: 'mountains', name: 'mountains', emoji: '🏔️', startDate: daysFromToday(-8), endDate: daysFromToday(6), traveller: '' },
+  { id: 'city-break', name: 'city break', emoji: '🎡', startDate: daysFromToday(100), endDate: daysFromToday(104), traveller: 'momra' },
 ]
 
 export const MOCK_EXPENSES: Expense[] = [

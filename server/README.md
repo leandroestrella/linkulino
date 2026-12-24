@@ -31,6 +31,7 @@ someone from the `Users` tab.
 | `POST /expenses`, `PATCH /expenses/:id`, `DELETE /expenses/:id` | signed in | adds, changes, removes an expense |
 | `GET` `POST /trips`, `PATCH /trips/:id` | signed in | the trips |
 | `DELETE /trips/:id` | signed in | removes a trip **and every expense on it**, as one transaction |
+| `POST /trips/:id/split` | signed in | gives every expense on a trip the shares it calls for: 100% for whoever travels alone, half each otherwise |
 | `GET` `POST /categories`, `PATCH` `DELETE /categories/:id` | signed in | the expense categories |
 | `GET /participants` | signed in | the two people expenses are split between, Persona A first |
 | `GET /runway`, `PATCH /runway` | a person | their own runway settings, never anyone else's |

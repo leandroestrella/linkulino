@@ -22,6 +22,13 @@ import { boolean, date, defineSchema, number, randomId, slugOf, table, text, typ
 export const PERSONAS = ['A', 'B'] as const
 export type Persona = (typeof PERSONAS)[number]
 
+/** The shares an expense gets on a trip: all of it for whoever travels alone, half each otherwise. */
+export function tripShares(traveller: string | null | undefined): { splitA: number; splitB: number } {
+  if (traveller === 'A') return { splitA: 100, splitB: 0 }
+  if (traveller === 'B') return { splitA: 0, splitB: 100 }
+  return { splitA: 50, splitB: 50 }
+}
+
 const percent = (share: number) => (share < 0 || share > 100 ? 'must be between 0 and 100' : null)
 
 // Letters a slug would otherwise drop: they have no accent to strip.
@@ -66,6 +73,8 @@ const trips = table({
     emoji: text('Emoji'),
     startDate: date('Inizio'),
     endDate: date('Fine'),
+    // The participant travelling alone; empty when both go, as on most trips.
+    traveller: text('Viaggiatore', { oneOf: PERSONAS }),
   },
   id: ({ row }) => nameId(row.name),
   label: (row) => [row.emoji, row.name].filter(Boolean).join(' '),

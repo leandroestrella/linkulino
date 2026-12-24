@@ -37,15 +37,30 @@ describe('the demo', () => {
   })
 
   it('gives a new trip a readable id that a rename leaves alone, and deletes it with its expenses', async () => {
-    const trip = await api.createTrip({ name: 'København', emoji: '', startDate: '2026-11-01', endDate: '' })
-    expect(trip).toEqual({ id: 'kobenhavn', name: 'København', emoji: '🧳', startDate: '2026-11-01', endDate: '' })
-    expect((await api.createTrip({ name: 'kobenhavn', emoji: '🌭', startDate: '', endDate: '' })).id).toBe('kobenhavn-2')
+    const trip = await api.createTrip({ name: 'København', emoji: '', startDate: '2026-11-01', endDate: '', traveller: '' })
+    expect(trip).toEqual({ id: 'kobenhavn', name: 'København', emoji: '🧳', startDate: '2026-11-01', endDate: '', traveller: '' })
+    expect((await api.createTrip({ name: 'kobenhavn', emoji: '🌭', startDate: '', endDate: '', traveller: '' })).id).toBe('kobenhavn-2')
     await api.addExpense(draft, trip.id)
-    expect((await api.updateTrip(trip.id, { name: 'copenhagen', emoji: '🌭', startDate: '', endDate: '' })).id).toBe('kobenhavn')
+    expect((await api.updateTrip(trip.id, { name: 'copenhagen', emoji: '🌭', startDate: '', endDate: '', traveller: '' })).id).toBe('kobenhavn')
     await api.deleteTrip(trip.id)
     expect((await api.getTrips()).map((each) => each.id)).not.toContain('kobenhavn')
     expect(await api.getExpenses(trip.id)).toEqual([])
     expect((await api.getHistory()).slice(0, 2).map((entry) => [entry.action, entry.entity, entry.label])).toEqual([['delete', 'trip', '🌭 copenhagen'], ['delete', 'expense', 'fondue']])
+  })
+
+  it('keeps who travels alone, and resets the splits on a trip only when asked', async () => {
+    const splits = async () => (await api.getExpenses('mountains')).map((expense) => expense.splits)
+    const mountains = (await api.getTrips()).find((trip) => trip.id === 'mountains')!
+    const before = await splits()
+    expect((await api.updateTrip('mountains', { ...mountains, traveller: 'mara' })).traveller).toBe('mara')
+    expect((await api.getHistory())[0]).toMatchObject({ entity: 'trip', changes: 'traveller: momra + mara → mara' })
+    expect(await splits()).toEqual(before)
+    await api.resplitTrip('mountains')
+    expect(await splits()).toEqual(before.map(() => ({ momra: 0, mara: 100 })))
+    expect((await api.getHistory())[0]).toMatchObject({ action: 'update', entity: 'expense', label: 'cabin rental' })
+    await api.updateTrip('mountains', { ...mountains, traveller: '' })
+    await api.resplitTrip('mountains')
+    expect(await splits()).toEqual(before.map(() => ({ momra: 50, mara: 50 })))
   })
 
   it('keeps the sample runway settings and a new category for the visit', async () => {

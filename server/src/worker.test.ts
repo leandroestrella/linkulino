@@ -27,7 +27,7 @@ const TABS: Record<string, Cell[][]> = {
     ['', '', 'gelato', 'Cibo', 'maria', 6, 50, 50, '', '', 'cala-gonone'],
   ],
   Viaggi: [
-    ['ID', 'Nome', 'Emoji', 'Inizio', 'Fine'],
+    ['ID', 'Nome', 'Emoji', 'Inizio', 'Fine', 'Viaggiatore'],
     ['cala-gonone', 'cala gonone', '🐗', 46185, 46189],
     // typed by hand, no ID yet
     ['', 'København', '🌭', '2026-11-01', '2026-11-04'],
@@ -159,6 +159,49 @@ describe('an expense', () => {
     expect((await call('DELETE', '/expenses/pizza001', { token: leandro })).status).toBe(200)
     await settle()
     expect(sheetRow('Spese', 'pizza001')).toBeUndefined()
+  })
+})
+
+describe('a trip for one', () => {
+  const VIAGGI = TABS.Viaggi![0]!
+  const shares = async () =>
+    Object.fromEntries((await call('GET', '/expenses', { token: maria })).json.rows.filter((row: any) => row.trip === 'cala-gonone').map((row: any) => [row.description, [row.splitA, row.splitB]]))
+
+  it('is one the sheet or the app names a traveller on; the others are for both', async () => {
+    expect((await call('GET', '/trips/cala-gonone', { token: maria })).json.row.traveller).toBeNull()
+    expect((await call('PATCH', '/trips/cala-gonone', { token: maria, body: { traveller: 'C' } })).status).toBe(422)
+    expect((await call('PATCH', '/trips/cala-gonone', { token: maria, body: { traveller: 'B' } })).status).toBe(200)
+    await settle()
+    expect(sheetRow('Viaggi', 'cala-gonone')![VIAGGI.indexOf('Viaggiatore')]).toBe('B')
+    sheet.edit(() => void (sheetRow('Viaggi', 'cala-gonone')![VIAGGI.indexOf('Viaggiatore')] = 'A'))
+    await syncNow()
+    expect((await call('GET', '/trips/cala-gonone', { token: maria })).json.row.traveller).toBe('A')
+  })
+
+  it('leaves its expenses as they are until asked, then gives them all to the traveller', async () => {
+    expect((await shares()).traghetto).toEqual([40, 60])
+    const { status, json } = await call('POST', '/trips/cala-gonone/split', { token: leandro })
+    expect([status, json.rows.length]).toEqual([200, 4])
+    expect(new Set(Object.values(await shares()).map(String))).toEqual(new Set(['100,0']))
+    await settle()
+    expect([cell('ferry001', 'Quota % A'), cell('ferry001', 'Quota % B'), cell('rent0001', 'Quota % A')]).toEqual([100, 0, 50])
+    const { entries } = (await call('GET', '/history?limit=4', { token: maria })).json
+    expect(entries.find((entry: any) => entry.entityId === 'ferry001')).toMatchObject({ actor: 'leandro', action: 'update', label: 'traghetto', changes: 'splitA: 40 → 100; splitB: 60 → 0' })
+    // asking again changes nothing
+    expect((await call('POST', '/trips/cala-gonone/split', { token: leandro })).json.rows).toEqual([])
+  })
+
+  it('back to two, splits them in half', async () => {
+    await call('PATCH', '/trips/cala-gonone', { token: maria, body: { traveller: null } })
+    await call('POST', '/trips/cala-gonone/split', { token: maria })
+    expect(new Set(Object.values(await shares()).map(String))).toEqual(new Set(['50,50']))
+    await settle()
+    expect((await syncNow()).pulled).toMatchObject({ added: 0, removed: 0 })
+  })
+
+  it('needs a trip that is there, and someone signed in', async () => {
+    expect((await call('POST', '/trips/nowhere/split', { token: maria })).status).toBe(404)
+    expect((await call('POST', '/trips/cala-gonone/split')).status).toBe(401)
   })
 })
 

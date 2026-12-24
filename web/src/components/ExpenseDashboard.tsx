@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { DownloadIcon, RepeatIcon, PencilIcon, StickyNoteIcon } from 'lucide-react'
-import { getCategories, getExpenses, getParticipants } from '@/api/client'
+import { getCategories, getExpenses, getParticipants, getTrips } from '@/api/client'
 import type { Category, Expense, Participant } from '@/api/types'
 import { useAuth } from '@/auth/AuthProvider'
 import {
@@ -34,6 +34,7 @@ import {
 } from '@/lib/filters'
 import { formatAmount, formatDate } from '@/lib/format'
 import { runwayDepletionDate, type RunwayResult } from '@/lib/runway'
+import { defaultSplit, sameSplit } from '@/lib/splits'
 
 /** Each participant's balance: total paid minus their share of every expense. Positive = owed money. */
 function balances(expenses: Expense[], participants: Participant[]): Record<string, number> {
@@ -51,11 +52,10 @@ function balances(expenses: Expense[], participants: Participant[]): Record<stri
   return result
 }
 
-/** True when every participant's share is the plain even split (e.g. 50/50 for two people). */
-function isEvenSplit(expense: Expense, participants: Participant[]): boolean {
+/** True when every participant's share is what the trip or the household gives by default (e.g. 50/50 for two people), so there is nothing to point out. */
+function isDefaultSplit(expense: Expense, participants: Participant[], traveller: string): boolean {
   if (participants.length < 2) return true
-  const even = 100 / participants.length
-  return participants.every((p) => Math.abs((expense.splits[p.name] ?? 0) - even) < 0.5)
+  return sameSplit(expense.splits, defaultSplit(participants, traveller), participants)
 }
 
 /** Renders a RunwayResult as the text following the "runway:" label. */
@@ -101,6 +101,8 @@ export function ExpenseDashboard({
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [participants, setParticipants] = useState<Participant[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  // On a solo trip, who is travelling; '' anywhere else.
+  const [traveller, setTraveller] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   // Which expense's split tooltip is open — tapping the ⚖️ icon toggles this on
@@ -121,8 +123,9 @@ export function ExpenseDashboard({
   useEffect(() => {
     setLoading(true)
     setError(false)
-    void Promise.all([getExpenses(sheetId), getParticipants(), getCategories()])
-      .then(([e, p, c]) => {
+    void Promise.all([getExpenses(sheetId), getParticipants(), getCategories(), sheetId ? getTrips() : []])
+      .then(([e, p, c, trips]) => {
+        setTraveller(trips.find((trip) => trip.id === sheetId)?.traveller ?? '')
         setExpenses(e)
         setParticipants(p)
         setCategories(c)
@@ -316,7 +319,7 @@ export function ExpenseDashboard({
                   <div className="text-right">
                     <p className="flex items-center justify-end gap-1 font-medium whitespace-nowrap">
                       {formatAmount(expense.amount)}
-                      {!isEvenSplit(expense, participants) && (
+                      {!isDefaultSplit(expense, participants, traveller) && (
                         <Tooltip
                           open={openSplitId === expense.id}
                           onOpenChange={(open) => setOpenSplitId(open ? expense.id : null)}

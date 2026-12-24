@@ -117,9 +117,16 @@ their `ID`, not their position.
 
 One row per trip:
 
-| ID | Nome | Emoji | Inizio | Fine |
-| --- | --- | --- | --- | --- |
-| pian-della-mussa | pian della mussa | ⛰️ | 14/08/2026 | 16/08/2026 |
+| ID | Nome | Emoji | Inizio | Fine | Viaggiatore |
+| --- | --- | --- | --- | --- | --- |
+| pian-della-mussa | pian della mussa | ⛰️ | 14/08/2026 | 16/08/2026 | |
+| lisbona | lisbona | 🚋 | 02/10/2026 | 05/10/2026 | A |
+
+`Viaggiatore` is for a trip one person takes alone: `A` or `B`, as in `Persona`
+on the `Users` tab. **Leave it empty when both go.** On a solo trip the app adds
+every new expense as 100% the traveller's. Changing it in the sheet leaves the
+shares of the expenses already on the trip as they are; changing it in the app
+asks what to do with them.
 
 A trip's `ID` is made from its name the first time, and kept when the trip is
 renamed, so its expenses stay with it. A trip's status (current / upcoming /

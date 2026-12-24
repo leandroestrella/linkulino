@@ -56,8 +56,13 @@ export function VacationsOverallCard({ summary }: { summary: VacationsSummary })
             </p>
             <p className="text-xl font-medium">
               {summary.perPersonPerDay !== null ? formatAmount(summary.perPersonPerDay) : '—'}
-              {summary.participantCount > 0 && (
-                <span className="text-muted-foreground text-sm font-normal"> · {t('overview.personCount', { count: summary.participantCount })}</span>
+              {summary.maxPeople > 0 && (
+                <span className="text-muted-foreground text-sm font-normal">
+                  {' · '}
+                  {summary.minPeople === summary.maxPeople
+                    ? t('overview.personCount', { count: summary.maxPeople })
+                    : t('overview.personRange', { min: summary.minPeople, max: summary.maxPeople })}
+                </span>
               )}
             </p>
           </div>

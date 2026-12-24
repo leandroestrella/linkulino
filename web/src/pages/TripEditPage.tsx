@@ -1,10 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { deleteTrip, getTrips, updateTrip } from '@/api/client'
+import { deleteTrip, getExpenses, getParticipants, getTrips, resplitTrip, updateTrip } from '@/api/client'
+import type { Expense, Participant } from '@/api/types'
 import { useAuth } from '@/auth/AuthProvider'
 import { BackLink } from '@/components/BackLink'
+import { TripParticipantsField } from '@/components/TripParticipantsField'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   Card,
   CardContent,
@@ -15,6 +25,7 @@ import {
   LoadingAvatar,
 } from '@lndrstrll/pomuku-ui'
 import { useAdminAction } from '@/hooks/useAdminAction'
+import { defaultSplit, sameSplit } from '@/lib/splits'
 
 export function TripEditPage() {
   const navigate = useNavigate()
@@ -26,19 +37,29 @@ export function TripEditPage() {
   const [emoji, setEmoji] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+  const [traveller, setTraveller] = useState('')
+  /** Who the trip was for when it was opened, to tell whether that changed. */
+  const [savedTraveller, setSavedTraveller] = useState('')
+  const [participants, setParticipants] = useState<Participant[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [askingSplits, setAskingSplits] = useState(false)
   const { run, busy, error, setError } = useAdminAction()
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
-    void getTrips()
-      .then((trips) => {
+    void Promise.all([getTrips(), getParticipants(), getExpenses(tripId)])
+      .then(([trips, people, spent]) => {
+        setParticipants(people)
+        setExpenses(spent)
         const existing = trips.find((trip) => trip.id === tripId)
         if (existing) {
           setName(existing.name)
           setEmoji(existing.emoji)
           setStartDate(existing.startDate)
           setEndDate(existing.endDate)
+          setTraveller(existing.traveller)
+          setSavedTraveller(existing.traveller)
         }
       })
       .catch(() => setLoadError(true))
@@ -50,10 +71,24 @@ export function TripEditPage() {
     setError(null)
     if (!name.trim()) return setError(t('trips.errorNameRequired'))
     if (endDate < startDate) return setError(t('trips.errorDateRange'))
-    if (!tripId) return
 
+    // What happens to the expenses already there is the person's call, asked
+    // only when the change would make a difference to at least one.
+    const split = defaultSplit(participants, traveller)
+    if (traveller !== savedTraveller && expenses.some((expense) => !sameSplit(expense.splits, split, participants))) {
+      return setAskingSplits(true)
+    }
+    await save(false)
+  }
+
+  async function save(resplit: boolean) {
+    if (!tripId) return
     await run(
-      () => updateTrip(tripId, { name: name.trim(), emoji: emoji.trim() || '🧳', startDate, endDate }),
+      async () => {
+        const updated = await updateTrip(tripId, { name: name.trim(), emoji: emoji.trim() || '🧳', startDate, endDate, traveller })
+        if (resplit) await resplitTrip(tripId)
+        return updated
+      },
       (updated) => navigate(`/trips/${updated.id}`),
     )
   }
@@ -121,6 +156,7 @@ export function TripEditPage() {
                   <Input id="end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </div>
               </div>
+              <TripParticipantsField participants={participants} traveller={traveller} onChange={setTraveller} />
               {error && <p className="text-destructive text-sm">{error}</p>}
               <div className="flex gap-2">
                 <Button type="submit" disabled={busy} className="flex-1">
@@ -134,6 +170,23 @@ export function TripEditPage() {
           )}
         </CardContent>
       </Card>
+      <AlertDialog open={askingSplits} onOpenChange={setAskingSplits}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('trips.splitTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {traveller ? t('trips.splitSolo', { name: traveller }) : t('trips.splitShared')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="ghost">{t('trips.splitCancel')}</AlertDialogCancel>
+            <AlertDialogAction variant="outline" onClick={() => void save(false)}>
+              {t('trips.splitKeep')}
+            </AlertDialogAction>
+            <AlertDialogAction onClick={() => void save(true)}>{t('trips.splitUpdate')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

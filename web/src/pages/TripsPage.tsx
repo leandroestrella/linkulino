@@ -19,6 +19,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@lndrstrll/pomuku-ui'
+import { findParticipant, PersonName } from '@/components/PersonName'
+import { TripParticipantsField } from '@/components/TripParticipantsField'
 import { VacationsOverallCard } from '@/components/VacationsOverallCard'
 import { useAdminAction } from '@/hooks/useAdminAction'
 import { todayIso } from '@/lib/date'
@@ -37,6 +39,7 @@ export function TripsPage() {
   const [emoji, setEmoji] = useState('🧳')
   const [startDate, setStartDate] = useState(todayIso())
   const [endDate, setEndDate] = useState(todayIso())
+  const [traveller, setTraveller] = useState('')
   const { run, busy, error, setError } = useAdminAction()
 
   // `showLoading` is false when reloading after a write — the admin action's
@@ -64,9 +67,10 @@ export function TripsPage() {
     if (endDate < startDate) return setError(t('trips.errorDateRange'))
 
     await run(
-      () => createTrip({ name: name.trim(), emoji: emoji.trim() || '🧳', startDate, endDate }),
+      () => createTrip({ name: name.trim(), emoji: emoji.trim() || '🧳', startDate, endDate, traveller }),
       async () => {
         setName('')
+        setTraveller('')
         setShowForm(false)
         await load(false)
       },
@@ -139,6 +143,7 @@ export function TripsPage() {
                   <Input id="end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </div>
               </div>
+              <TripParticipantsField participants={participants} traveller={traveller} onChange={setTraveller} />
               {error && <p className="text-destructive text-sm">{error}</p>}
               <Button type="submit" disabled={busy}>
                 {busy ? t('form.saving') : t('trips.create')}
@@ -166,6 +171,12 @@ export function TripsPage() {
                         <p className="font-medium">{trip.name}</p>
                         <p className="text-muted-foreground text-sm">
                           {trip.startDate} → {trip.endDate}
+                          {trip.traveller && (
+                            <>
+                              {' · '}
+                              <PersonName person={findParticipant(participants, trip.traveller)} />
+                            </>
+                          )}
                         </p>
                       </div>
                     </Link>
