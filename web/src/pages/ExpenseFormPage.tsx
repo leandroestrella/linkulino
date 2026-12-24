@@ -38,6 +38,7 @@ import {
 import { PersonIcon } from '@/components/PersonName'
 import { useAdminAction } from '@/hooks/useAdminAction'
 import { todayIso as today } from '@/lib/date'
+import { defaultPayer } from '@/lib/participants'
 
 /** Splits 100% evenly across participants, rounding the remainder onto the first one. */
 function evenSplit(participants: Participant[]): Record<string, number> {
@@ -72,7 +73,7 @@ function matchSplitMode(splits: Record<string, number>, participants: Participan
 export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const { status, authorized, canWrite } = useAuth()
+  const { status, authorized, canWrite, participantName } = useAuth()
   const { id, tripId } = useParams<{ id?: string; tripId?: string }>()
 
   const [participants, setParticipants] = useState<Participant[]>([])
@@ -81,7 +82,8 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
   const [date, setDate] = useState(today())
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
-  const [payer, setPayer] = useState('')
+  // Null until someone picks one (or an existing expense brings its own): the default below applies.
+  const [chosenPayer, setPayer] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
   const [splits, setSplits] = useState<Record<string, number>>({})
   const [splitMode, setSplitMode] = useState('even')
@@ -119,13 +121,17 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
         } else {
           setSplits(evenSplit(p))
           setSplitMode('even')
-          setPayer(p[0]?.name ?? '')
+          setPayer(null)
           setCategory(c[0]?.name ?? '')
         }
       })
       .catch(() => setLoadError(true))
       .finally(() => setLoaded(true))
   }, [mode, id, tripId])
+
+  // Worked out on render rather than set once, so it is right even if the
+  // session is known only after the form has loaded.
+  const payer = chosenPayer ?? defaultPayer(participants, participantName)
 
   const splitTotal = Object.values(splits).reduce((sum, v) => sum + v, 0)
 
