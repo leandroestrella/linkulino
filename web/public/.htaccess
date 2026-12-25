@@ -2,11 +2,20 @@
 # excluded from the SPA rewrite below, so without this Apache autoindexes them.
 Options -Indexes
 
+# Dot-files are for the server and the deploy, never for visitors: the list of
+# what was uploaded, for one.
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
 # Defence-in-depth response headers for the static SPA.
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # No other site may frame a page, no plugin may load, and nothing slipped into
+  # a page can change where its relative links point.
+  Header always set Content-Security-Policy "base-uri 'self'; object-src 'none'; frame-ancestors 'self'"
   # HTTPS only; google sign-in requires a secure origin.
   Header always set Strict-Transport-Security "max-age=31536000"
 
