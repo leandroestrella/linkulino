@@ -25,6 +25,7 @@
       "recurring": "INTEGER",
       "notes": "TEXT",
       "trip": "TEXT",
+      "estimate": "REAL",
       "rev": "INTEGER NOT NULL DEFAULT 1",
       "updated_at": "TEXT NOT NULL"
     },

@@ -35,9 +35,14 @@ export interface Expense {
   date: string
   description: string
   category: string
-  /** Participant name who paid. */
+  /** Participant name who paid, or will. */
   payer: string
+  /** What it cost; 0 while it is `upcoming`, so a sum never counts a guess. */
   amount: number
+  /** True while the cost isn't known yet: planned, or its bill not in. */
+  upcoming: boolean
+  /** What an upcoming expense is expected to cost; null when nobody knows, and on every other expense. */
+  estimate: number | null
   /** Participant name → share of the expense, in percent. Values sum to 100. */
   splits: Record<string, number>
   /** True for expenses that repeat every month (e.g. rent, internet). */
@@ -46,8 +51,8 @@ export interface Expense {
   notes: string
 }
 
-/** Fields accepted when creating or editing an expense. The backend assigns `id`. */
-export type ExpenseInput = Omit<Expense, 'id'>
+/** Fields accepted when creating or editing an expense. The backend assigns `id`. Not `upcoming` unless it says so. */
+export type ExpenseInput = Omit<Expense, 'id' | 'upcoming' | 'estimate'> & Partial<Pick<Expense, 'upcoming' | 'estimate'>>
 
 /** A trip (vacation) that side-tracks its own expenses, separate from the household budget. */
 export interface Trip {
@@ -86,8 +91,11 @@ export interface HistoryEntry {
   label: string
   /** Expense category — '' for trip/category entries. */
   category: string
-  /** Expense amount — 0 for trip/category entries. */
+  /** Expense amount — 0 for trip/category entries, and while the expense was upcoming. */
   amount: number
+  /** True when the expense had no cost yet; its `estimate` is null when nobody had one. */
+  upcoming?: boolean
+  estimate?: number | null
   /** Expense date (ISO `YYYY-MM-DD`) — '' for trip/category entries. */
   date: string
   /** Field-by-field diff for an edit (e.g. "amount: 50 → 84.5"), '' otherwise. */

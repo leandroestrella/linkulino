@@ -9,7 +9,7 @@ import { InfoTooltip } from '@/components/InfoTooltip'
 import { findParticipant, PersonName } from '@/components/PersonName'
 import { VacationsOverallCard } from '@/components/VacationsOverallCard'
 import { todayIso } from '@/lib/date'
-import { isCommon, isOverheadExpense } from '@/lib/expenses'
+import { confirmedExpenses, isCommon, isOverheadExpense } from '@/lib/expenses'
 import { filtersToSearch } from '@/lib/filters'
 import { formatAmount } from '@/lib/format'
 import { vacationsSummary } from '@/lib/vacations'
@@ -147,11 +147,11 @@ export function OverviewPage() {
     void Promise.all([getExpenses(), getParticipants(), getCategories(), getTrips()])
       .then(async ([h, p, c, tripList]) => {
         const perTrip = await Promise.all(tripList.map((trip) => getExpenses(trip.id)))
-        setHousehold(h)
+        setHousehold(confirmedExpenses(h))
         setParticipants(p)
         setCategories(c)
         setTrips(tripList)
-        setVacations(perTrip.flat())
+        setVacations(confirmedExpenses(perTrip.flat()))
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false))

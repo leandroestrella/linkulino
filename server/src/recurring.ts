@@ -12,6 +12,7 @@ type Fields = Omit<ExpenseRow, 'id' | 'rev' | 'updatedAt'>
  * has an entry dated this month, in which case it's skipped (so running this
  * more than once in the same month adds nothing). Trips are time-boxed, so
  * their expenses never recur.
+ * A template still waiting for its cost gives a copy that waits for it too.
  * @param expenses every expense, trips' included
  * @param today `YYYY-MM-DD`; the new expenses are dated with it
  */
@@ -41,5 +42,6 @@ export function expensesToRecreate(expenses: Fields[], today: string): Fields[] 
       recurring: true,
       notes: template.notes,
       trip: null,
+      estimate: template.amount === null ? template.estimate : null,
     }))
 }

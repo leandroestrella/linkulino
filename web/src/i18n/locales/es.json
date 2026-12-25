@@ -27,6 +27,10 @@
     "body": "datos de ejemplo — edita lo que quieras, no se guarda nada. inicia sesión arriba para ver los tuyos."
   },
   "home": {
+    "upcoming": "pendientes",
+    "upcomingInfo": "se queda aquí hasta que añadas lo que costó de verdad, y hasta entonces no cuenta en totales, saldos ni gráficos. la estimación es solo un recordatorio.",
+    "addCost": "añadir coste",
+    "confirmCost": "confirmar",
     "thisMonth": "este mes",
     "total": "total",
     "common": "comunes",
@@ -47,6 +51,8 @@
     "exportCsv": "descargar CSV de lo mostrado"
   },
   "form": {
+    "estimate": "estimación (opcional)",
+    "upcoming": "coste aún no conocido",
     "title": "añadir gasto",
     "editTitle": "editar gasto",
     "date": "fecha",

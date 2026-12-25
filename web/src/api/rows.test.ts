@@ -10,13 +10,41 @@ const PEOPLE: ParticipantRow[] = [
 describe('an expense, between the backend and the pages', () => {
   it('gets its shares by name, and empty fields as the pages expect them', () => {
     const expense = toExpense({ id: 'x1', description: 'pizza', amount: 20, splitA: 60, splitB: 40, date: null, notes: null, recurring: null, trip: 'rieti' }, PEOPLE)
-    expect(expense).toEqual({ id: 'x1', date: '', description: 'pizza', category: '', payer: '', amount: 20, splits: { maria: 60, leandro: 40 }, recurring: false, notes: '' })
+    expect(expense).toEqual({ id: 'x1', date: '', description: 'pizza', category: '', payer: '', amount: 20, upcoming: false, estimate: null, splits: { maria: 60, leandro: 40 }, recurring: false, notes: '' })
   })
 
   it('goes back with each share in its own field, naming its trip, and never recurring on one', () => {
     const input = { date: '2026-10-05', description: 'pizza', category: 'Cibo', payer: 'maria', amount: 20, splits: { leandro: 40, maria: 60 }, recurring: true, notes: '' }
-    expect(expenseFields(input, PEOPLE)).toEqual({ date: '2026-10-05', description: 'pizza', category: 'Cibo', payer: 'maria', amount: 20, splitA: 60, splitB: 40, recurring: true, notes: null, trip: null })
+    expect(expenseFields(input, PEOPLE)).toEqual({ date: '2026-10-05', description: 'pizza', category: 'Cibo', payer: 'maria', amount: 20, estimate: null, splitA: 60, splitB: 40, recurring: true, notes: null, trip: null })
     expect(expenseFields(input, PEOPLE, 'rieti')).toMatchObject({ recurring: null, trip: 'rieti' })
+  })
+})
+
+describe('an upcoming expense', () => {
+  const input = { date: '2026-12-20', description: 'tagliando', category: 'Trasporti', payer: 'maria', amount: 0, splits: { leandro: 50, maria: 50 }, recurring: false, notes: '' }
+
+  it('is one without an amount, and counts as nothing whatever its estimate', () => {
+    expect(toExpense({ id: 'x1', amount: null, estimate: 150 }, PEOPLE)).toMatchObject({ upcoming: true, amount: 0, estimate: 150 })
+    expect(toExpense({ id: 'x1', amount: null }, PEOPLE)).toMatchObject({ upcoming: true, amount: 0, estimate: null })
+    // an amount of zero is a known cost, and a known cost makes any estimate left in the sheet moot
+    expect(toExpense({ id: 'x1', amount: 0, estimate: 150 }, PEOPLE)).toMatchObject({ upcoming: false, amount: 0, estimate: null })
+  })
+
+  it('goes back with no amount, and loses its estimate once it has one', () => {
+    expect(expenseFields({ ...input, upcoming: true, estimate: 150 }, PEOPLE)).toMatchObject({ amount: null, estimate: 150 })
+    expect(expenseFields({ ...input, upcoming: false, amount: 163.5, estimate: 150 }, PEOPLE)).toMatchObject({ amount: 163.5, estimate: null })
+  })
+
+  it('is told apart in the log when it is added, edited or removed', () => {
+    const log = (action: LogEntry['action'], changes: string): LogEntry => ({ seq: 1, at: '', actor: 'maria', action, entity: 'expenses', entityId: 'x1', label: 'tagliando', changes })
+    const [added, edited, removed, gone] = toHistory(
+      [log('create', 'date: 2026-12-20; estimate: 150'), log('update', 'estimate: 150 → 160'), log('delete', 'date: 2026-12-20'), { ...log('update', 'notes: a → b'), entityId: 'gone' }],
+      [{ id: 'x1', amount: null, estimate: 160 }], [], PEOPLE,
+    )
+    expect(added).toMatchObject({ upcoming: true, estimate: 150 })
+    expect(edited).toMatchObject({ upcoming: true, estimate: 160 })
+    expect(removed).toMatchObject({ upcoming: true, estimate: null })
+    expect(gone!.upcoming).toBeUndefined()
   })
 })
 

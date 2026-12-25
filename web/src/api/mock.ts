@@ -10,7 +10,7 @@
  * trip's current/upcoming/past status all keep demoing correctly no matter
  * when the dev server happens to be started.
  */
-import type { Category, Expense, HistoryEntry, Participant, Trip } from './types'
+import type { Category, ExpenseInput, HistoryEntry, Participant, Trip } from './types'
 import { localIsoDate } from '@/lib/date'
 
 /** ISO date for `day` of the month that is `monthOffset` months from the current one (0 = this month). */
@@ -56,7 +56,34 @@ export const MOCK_TRIPS: Trip[] = [
   { id: 'city-break', name: 'city break', emoji: '🎡', startDate: daysFromToday(100), endDate: daysFromToday(104), traveller: 'momra' },
 ]
 
-export const MOCK_EXPENSES: Expense[] = [
+type MockExpense = ExpenseInput & { id: string }
+
+export const MOCK_EXPENSES: MockExpense[] = [
+  {
+    id: 'exp-up-1',
+    date: daysFromToday(-2),
+    description: 'birthday cake',
+    category: 'other',
+    payer: 'momra',
+    amount: 0,
+    upcoming: true,
+    splits: { momra: 50, mara: 50 },
+    recurring: false,
+    notes: '',
+  },
+  {
+    id: 'exp-up-2',
+    date: daysFromToday(16),
+    description: 'car service',
+    category: 'transport',
+    payer: 'mara',
+    amount: 0,
+    upcoming: true,
+    estimate: 150,
+    splits: { momra: 50, mara: 50 },
+    recurring: false,
+    notes: 'booked at the garage, they call with the final price',
+  },
   {
     id: 'exp-1',
     date: ymd(0, 1),
@@ -172,7 +199,7 @@ export const MOCK_EXPENSES: Expense[] = [
   },
 ]
 
-export const MOCK_TRIP_EXPENSES: Record<string, Expense[]> = {
+export const MOCK_TRIP_EXPENSES: Record<string, MockExpense[]> = {
   mountains: [
     {
       id: 'trip-exp-1',

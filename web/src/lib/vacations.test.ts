@@ -3,7 +3,7 @@ import type { Expense, Trip } from '@/api/types'
 import { vacationsSummary } from './vacations'
 
 const trip = (id: string, endDate: string, traveller = ''): Trip => ({ id, name: id, emoji: '', startDate: '2026-06-01', endDate, traveller })
-const spent = (amount: number): Expense => ({ id: String(amount), date: '', description: '', category: '', payer: '', amount, splits: {}, recurring: false, notes: '' })
+const spent = (amount: number): Expense => ({ id: String(amount), date: '', description: '', category: '', payer: '', amount, upcoming: false, estimate: null, splits: {}, recurring: false, notes: '' })
 
 describe('vacationsSummary', () => {
   it('counts everyone on trips nobody takes alone', () => {

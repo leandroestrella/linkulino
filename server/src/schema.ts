@@ -53,6 +53,7 @@ const expenses = table({
     category: text('Categoria'),
     // The name of the participant who paid.
     payer: text('Pagato da'),
+    // What it cost. Empty while the expense is upcoming: planned, or its bill not in yet.
     amount: number('Importo (€)'),
     // Each participant's share of the expense, in percent.
     splitA: number('Quota % A', { check: percent }),
@@ -62,6 +63,10 @@ const expenses = table({
     notes: text('Note'),
     // The ID of the trip this was spent on; empty for a household expense.
     trip: text('Viaggio'),
+    // What an upcoming expense is expected to cost, if anyone knows. Kept apart
+    // from the amount so that nothing adding amounts up, the sheet's own
+    // formulas included, ever counts a guess.
+    estimate: number('Stima (€)'),
   },
   label: (row) => row.description ?? '',
 })

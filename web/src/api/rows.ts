@@ -34,6 +34,9 @@ export function toExpense(row: Loose<ExpenseRow>, people: ParticipantRow[]): Exp
     category: row.category ?? '',
     payer: row.payer ?? '',
     amount: row.amount ?? 0,
+    // No amount is what makes an expense upcoming: there is no flag to disagree with it.
+    upcoming: row.amount === null || row.amount === undefined,
+    estimate: row.amount === null || row.amount === undefined ? (row.estimate ?? null) : null,
     splits,
     recurring: row.recurring ?? false,
     notes: row.notes ?? '',
@@ -51,7 +54,8 @@ export function expenseFields(input: ExpenseInput, people: ParticipantRow[], tri
     description: input.description || null,
     category: input.category || null,
     payer: input.payer || null,
-    amount: input.amount,
+    amount: input.upcoming ? null : input.amount,
+    estimate: input.upcoming ? (input.estimate ?? null) : null,
     splitA: share('A'),
     splitB: share('B'),
     // Trips are time-boxed, so "repeats every month" never applies to them.
@@ -170,6 +174,9 @@ export function toHistory(entries: LogEntry[], expenses: Loose<ExpenseRow>[], tr
     const action = entry.action === 'create' ? 'add' : entry.action === 'delete' ? 'delete' : 'update'
     const listed = action === 'update' ? {} : parseFields(entry.changes)
     const now = entity === 'expense' ? expenseById.get(entry.entityId) : undefined
+    // Known from the fields listed for one added or removed, from the expense itself for an edit.
+    const cost = entity !== 'expense' ? {} : action === 'update' ? now : listed
+    const upcoming = entity === 'expense' && cost !== undefined && (cost.amount === undefined || cost.amount === null)
     const exists = entity === 'expense' ? Boolean(now) : entity === 'trip' && tripIds.has(entry.entityId)
     return [{
       timestamp: entry.at,
@@ -181,6 +188,7 @@ export function toHistory(entries: LogEntry[], expenses: Loose<ExpenseRow>[], tr
       label: entry.label,
       category: entity === 'expense' ? (listed.category ?? now?.category ?? '') : '',
       amount: entity === 'expense' ? Number(listed.amount ?? now?.amount ?? 0) || 0 : 0,
+      ...(upcoming ? { upcoming, estimate: Number(cost.estimate ?? 0) || null } : {}),
       date: entity === 'expense' ? (listed.date ?? now?.date ?? '') : '',
       changes: action === 'update' ? readable(entry.changes) : '',
     }]

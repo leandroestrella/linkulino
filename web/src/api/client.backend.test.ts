@@ -9,7 +9,7 @@ import { testBackend } from '../../../server/src/testing'
 
 type Cell = string | number | boolean
 const API = 'https://linkulino.example.workers.dev'
-const SPESE = ['ID', 'Data', 'Descrizione', 'Categoria', 'Pagato da', 'Importo (€)', 'Quota % A', 'Quota % B', 'Ricorrente', 'Note', 'Viaggio']
+const SPESE = ['ID', 'Data', 'Descrizione', 'Categoria', 'Pagato da', 'Importo (€)', 'Quota % A', 'Quota % B', 'Ricorrente', 'Note', 'Viaggio', 'Stima (€)']
 const TABS: Record<string, Cell[][]> = {
   Spese: [
     SPESE,
@@ -70,7 +70,7 @@ describe('someone on the users tab, once signed in', () => {
     expect(backend.auth.getState()).toMatchObject({ status: 'signed-in', authorized: true, name: 'maria' })
     expect(await api.getParticipants()).toEqual([{ name: 'maria', icon: '⚽' }, { name: 'leandro', icon: '🦊' }])
     expect(await api.getExpenses()).toEqual([
-      { id: 'rent0001', date: '2026-09-01', description: 'affitto', category: 'Alloggio', payer: 'maria', amount: 700, splits: { maria: 50, leandro: 50 }, recurring: true, notes: 'landlord: mr. keys' },
+      { id: 'rent0001', date: '2026-09-01', description: 'affitto', category: 'Alloggio', payer: 'maria', amount: 700, upcoming: false, estimate: null, splits: { maria: 50, leandro: 50 }, recurring: true, notes: 'landlord: mr. keys' },
     ])
     expect(await api.getExpenses('cala-gonone')).toMatchObject([{ id: 'ferry001', splits: { maria: 40, leandro: 60 }, recurring: false }])
     expect(await api.getTrips()).toEqual([{ id: 'cala-gonone', name: 'cala gonone', emoji: '🐗', startDate: '2026-06-12', endDate: '2026-06-16', traveller: '' }])

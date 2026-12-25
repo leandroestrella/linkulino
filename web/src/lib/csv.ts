@@ -25,7 +25,8 @@ function csvField(value: string | number | boolean): string {
 /**
  * Builds a CSV of the given expenses, one row each, with a dynamic
  * "<name> %" column per participant — mirrors the sheet's own Quota %
- * columns, so the export reads the same way the source data does.
+ * columns, so the export reads the same way the source data does. An upcoming
+ * expense has an empty amount, and its estimate, if any, in the last column.
  */
 export function expensesToCsv(expenses: ExportableExpense[], participants: Participant[]): string {
   const header = [
@@ -38,6 +39,7 @@ export function expensesToCsv(expenses: ExportableExpense[], participants: Parti
     ...participants.map((p) => `${p.name} %`),
     'recurring',
     'notes',
+    'estimate',
   ]
   const rows = expenses.map((e) => [
     e.sheet,
@@ -45,10 +47,11 @@ export function expensesToCsv(expenses: ExportableExpense[], participants: Parti
     e.description,
     e.category,
     e.payer,
-    e.amount,
+    e.upcoming ? '' : e.amount,
     ...participants.map((p) => e.splits[p.name] ?? ''),
     e.recurring,
     e.notes,
+    e.estimate ?? '',
   ])
   return [header, ...rows].map((row) => row.map(csvField).join(',')).join('\n')
 }

@@ -27,6 +27,10 @@
     "body": "dati di esempio — modifica pure quello che vuoi, non viene salvato nulla. accedi qui sopra per vedere i tuoi."
   },
   "home": {
+    "upcoming": "in arrivo",
+    "upcomingInfo": "resta qui finché non aggiungi il costo reale, e fino ad allora è esclusa da totali, saldi e grafici. la stima è solo un promemoria.",
+    "addCost": "aggiungi costo",
+    "confirmCost": "conferma",
     "thisMonth": "questo mese",
     "total": "totale",
     "common": "comuni",
@@ -47,6 +51,8 @@
     "exportCsv": "scarica CSV di quanto mostrato"
   },
   "form": {
+    "estimate": "stima (facoltativa)",
+    "upcoming": "costo non ancora noto",
     "title": "aggiungi spesa",
     "editTitle": "modifica spesa",
     "date": "data",

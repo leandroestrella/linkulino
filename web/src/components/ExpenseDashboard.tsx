@@ -24,13 +24,14 @@ import { InfoTooltip } from '@/components/InfoTooltip'
 import { findParticipant, PersonName } from '@/components/PersonName'
 import { downloadFile, expensesToCsv, type ExportableExpense } from '@/lib/csv'
 import { todayIso } from '@/lib/date'
-import { isCommon } from '@/lib/expenses'
+import { confirmedExpenses, isCommon } from '@/lib/expenses'
 import {
   EMPTY_FILTERS,
   filterExpenses,
   filtersFromSearchParams,
   filtersToSearch,
   matchingTimeframeKey,
+  upcomingExpenses,
 } from '@/lib/filters'
 import { formatAmount, formatDate } from '@/lib/format'
 import { runwayDepletionDate, type RunwayResult } from '@/lib/runway'
@@ -98,7 +99,7 @@ export function ExpenseDashboard({
   const { t } = useTranslation()
   const { canWrite, participantName, runwayEnabled, savings } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [allExpenses, setExpenses] = useState<Expense[]>([])
   const [participants, setParticipants] = useState<Participant[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   // On a solo trip, who is travelling; '' anywhere else.
@@ -135,6 +136,10 @@ export function ExpenseDashboard({
   }, [sheetId])
 
   const filters = showFilters ? filtersFromSearchParams(searchParams) : EMPTY_FILTERS
+  // Everything below but the pinned group works on known costs only.
+  const expenses = confirmedExpenses(allExpenses)
+  const upcoming = upcomingExpenses(allExpenses, filters, categories)
+  const estimated = upcoming.reduce((sum, e) => sum + (e.estimate ?? 0), 0)
   const scoped = filterExpenses(expenses, filters, categories)
   const total = scoped.reduce((sum, e) => sum + e.amount, 0)
   const commonTotal = scoped.filter(isCommon).reduce((sum, e) => sum + e.amount, 0)
@@ -154,7 +159,7 @@ export function ExpenseDashboard({
 
   function handleExport() {
     const sheet = sheetId ?? 'household'
-    const exportable: ExportableExpense[] = scoped.map((e) => ({ ...e, sheet }))
+    const exportable: ExportableExpense[] = [...upcoming, ...scoped].map((e) => ({ ...e, sheet }))
     downloadFile(`linkulino-${sheet}-${todayIso()}.csv`, expensesToCsv(exportable, participants), 'text/csv;charset=utf-8;')
   }
 
@@ -273,9 +278,23 @@ export function ExpenseDashboard({
       <section className="flex flex-col gap-2">
         {loading && <LoadingAvatar />}
         {!loading && error && <p className="text-destructive">{t('app.loadError')}</p>}
-        {!loading && !error && sorted.length === 0 && <p className="text-muted-foreground">{t('home.empty')}</p>}
-        {sorted.map((expense) => (
-          <Card key={expense.id}>
+        {!loading && !error && sorted.length + upcoming.length === 0 && <p className="text-muted-foreground">{t('home.empty')}</p>}
+        {upcoming.length > 0 && (
+          <h3 className="text-muted-foreground flex items-center gap-1 text-sm">
+            {t('home.upcoming')} ({upcoming.length})
+            {estimated > 0 && <> · ~ {formatAmount(estimated)}</>}
+            <InfoTooltip>{t('home.upcomingInfo')}</InfoTooltip>
+          </h3>
+        )}
+        {[...upcoming, ...sorted].map((expense, i) => (
+          <Card
+            key={expense.id}
+            className={
+              expense.upcoming
+                ? `border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 ${i === upcoming.length - 1 ? 'mb-4' : ''}`
+                : undefined
+            }
+          >
             <CardContent className="flex items-center gap-3 py-3">
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -316,47 +335,58 @@ export function ExpenseDashboard({
                   <p className="text-muted-foreground text-sm whitespace-nowrap">{expense.date}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <div className="text-right">
-                    <p className="flex items-center justify-end gap-1 font-medium whitespace-nowrap">
-                      {formatAmount(expense.amount)}
-                      {!isDefaultSplit(expense, participants, traveller) && (
-                        <Tooltip
-                          open={openSplitId === expense.id}
-                          onOpenChange={(open) => setOpenSplitId(open ? expense.id : null)}
-                        >
-                          <TooltipTrigger asChild>
-                            {/* A real button (not just hover) so tapping opens it on touch
-                                devices, which have no hover state to reveal a plain tooltip.
-                                Always force it open (rather than toggling) — on touch, the
-                                trigger's own onFocus already opens it before our onClick runs,
-                                so comparing against the current state here would read as
-                                "already open" and immediately close it again. Tapping the icon
-                                a second time to close, and TooltipTrigger's built-in
-                                pointerdown-closes-if-open behavior, together already close it;
-                                preventDefault only stops its onClick-always-closes behavior. */}
-                            <button
-                              type="button"
-                              className="text-muted-foreground text-xs"
-                              aria-label="uneven split"
-                              onClick={(e) => {
-                                e.preventDefault()
-                                setOpenSplitId(expense.id)
-                              }}
-                            >
-                              ⚖️
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {participants
-                              .map((p) => `${Math.round(expense.splits[p.name] ?? 0)}% ${p.name}`)
-                              .join(' · ')}
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
-                    </p>
-                    <p className="text-muted-foreground text-sm whitespace-nowrap">
-                      {t('home.paidByPrefix')} <PersonName person={findParticipant(participants, expense.payer)} />
-                    </p>
+                  {/* On a phone the button goes under the payer: beside it, nothing is left for the description. */}
+                  <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
+                    <div className="text-right">
+                      <p className="flex items-center justify-end gap-1 font-medium whitespace-nowrap">
+                        {!expense.upcoming && formatAmount(expense.amount)}
+                        {expense.estimate !== null && `~ ${formatAmount(expense.estimate)}`}
+                        {!isDefaultSplit(expense, participants, traveller) && (
+                          <Tooltip
+                            open={openSplitId === expense.id}
+                            onOpenChange={(open) => setOpenSplitId(open ? expense.id : null)}
+                          >
+                            <TooltipTrigger asChild>
+                              {/* A real button (not just hover) so tapping opens it on touch
+                                  devices, which have no hover state to reveal a plain tooltip.
+                                  Always force it open (rather than toggling) — on touch, the
+                                  trigger's own onFocus already opens it before our onClick runs,
+                                  so comparing against the current state here would read as
+                                  "already open" and immediately close it again. Tapping the icon
+                                  a second time to close, and TooltipTrigger's built-in
+                                  pointerdown-closes-if-open behavior, together already close it;
+                                  preventDefault only stops its onClick-always-closes behavior. */}
+                              <button
+                                type="button"
+                                className="text-muted-foreground text-xs"
+                                aria-label="uneven split"
+                                onClick={(e) => {
+                                  e.preventDefault()
+                                  setOpenSplitId(expense.id)
+                                }}
+                              >
+                                ⚖️
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {participants
+                                .map((p) => `${Math.round(expense.splits[p.name] ?? 0)}% ${p.name}`)
+                                .join(' · ')}
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
+                      </p>
+                      <p className="text-muted-foreground text-sm whitespace-nowrap">
+                        {t('home.paidByPrefix')} <PersonName person={findParticipant(participants, expense.payer)} />
+                      </p>
+                    </div>
+                    {canWrite && expense.upcoming && (
+                      <Button asChild variant="outline" size="sm">
+                        <Link to={`${editBase}/${expense.id}/edit?cost`}>
+                          {expense.estimate === null ? t('home.addCost') : t('home.confirmCost')}
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                   {canWrite && (
                     <Tooltip>

@@ -25,7 +25,7 @@ import { nameId } from '../src/schema.ts'
 
 // --- the plan ---------------------------------------------------------------
 
-export const SPESE = ['ID', 'Data', 'Descrizione', 'Categoria', 'Pagato da', 'Importo (€)', 'Quota % A', 'Quota % B', 'Ricorrente', 'Note', 'Viaggio']
+export const SPESE = ['ID', 'Data', 'Descrizione', 'Categoria', 'Pagato da', 'Importo (€)', 'Quota % A', 'Quota % B', 'Ricorrente', 'Note', 'Viaggio', 'Stima (€)']
 export const VIAGGI = ['ID', 'Nome', 'Emoji', 'Inizio', 'Fine', 'Viaggiatore']
 
 const HOUSEHOLD_MARKER = 'casa'
@@ -341,12 +341,12 @@ async function main() {
     valueInputOption: 'USER_ENTERED',
     data: [
       {
-        range: 'Spese!L1:N1',
+        range: 'Spese!M1:O1',
         values: [[
           '={"Quota "&Riepilogo!$B$1&" (€)";ARRAYFORMULA(IF(F2:F="",,F2:F*G2:G/100))}',
           '={"Quota "&Riepilogo!$B$2&" (€)";ARRAYFORMULA(IF(F2:F="",,F2:F*H2:H/100))}',
           // paid by A: B owes their share; paid by B: A owes theirs; paid by anyone else: nothing between the two
-          '={"Saldo (+ = "&Riepilogo!$B$2&" deve a "&Riepilogo!$B$1&")";ARRAYFORMULA(IF((E2:E="")+(F2:F=""),,IF(LOWER(E2:E)=LOWER(Riepilogo!$B$1),M2:M,IF(LOWER(E2:E)=LOWER(Riepilogo!$B$2),-L2:L,))))}',
+          '={"Saldo (+ = "&Riepilogo!$B$2&" deve a "&Riepilogo!$B$1&")";ARRAYFORMULA(IF((E2:E="")+(F2:F=""),,IF(LOWER(E2:E)=LOWER(Riepilogo!$B$1),N2:N,IF(LOWER(E2:E)=LOWER(Riepilogo!$B$2),-M2:M,))))}',
         ]],
       },
       {
@@ -357,8 +357,8 @@ async function main() {
           ['Persona B', personaName('B'), '', ''],
           ['', '', '', ''],
           ['Viaggio', 'Nome', 'Totale speso', '="Saldo (+ = "&B2&" deve a "&B1&")"'],
-          ['', 'casa', '=IFERROR(SUM(FILTER(Spese!F2:F,Spese!C2:C&Spese!F2:F<>"",Spese!K2:K="")),0)', '=IFERROR(SUM(FILTER(Spese!N2:N,Spese!C2:C&Spese!F2:F<>"",Spese!K2:K="")),0)'],
-          ['=IFERROR(FILTER(Viaggi!A2:B,Viaggi!A2:A<>""))', '', '=ARRAYFORMULA(IF(A6:A="",,SUMIF(Spese!K:K,A6:A,Spese!F:F)))', '=ARRAYFORMULA(IF(A6:A="",,SUMIF(Spese!K:K,A6:A,Spese!N:N)))'],
+          ['', 'casa', '=IFERROR(SUM(FILTER(Spese!F2:F,Spese!C2:C&Spese!F2:F<>"",Spese!K2:K="")),0)', '=IFERROR(SUM(FILTER(Spese!O2:O,Spese!C2:C&Spese!F2:F<>"",Spese!K2:K="")),0)'],
+          ['=IFERROR(FILTER(Viaggi!A2:B,Viaggi!A2:A<>""))', '', '=ARRAYFORMULA(IF(A6:A="",,SUMIF(Spese!K:K,A6:A,Spese!F:F)))', '=ARRAYFORMULA(IF(A6:A="",,SUMIF(Spese!K:K,A6:A,Spese!O:O)))'],
         ],
       },
       {
@@ -367,9 +367,9 @@ async function main() {
         values: [
           ['Viaggio (vuoto = casa)', ''],
           ['Totale speso', ofTrip('F2:F')],
-          ['Saldo', ofTrip('N2:N')],
-          ['=ARRAYFORMULA(Spese!B1:N1)', ''],
-          ['=IFERROR(FILTER(Spese!B2:N,Spese!C2:C&Spese!F2:F<>"",Spese!K2:K=G1))', ''],
+          ['Saldo', ofTrip('O2:O')],
+          ['=ARRAYFORMULA(Spese!B1:O1)', ''],
+          ['=IFERROR(FILTER(Spese!B2:O,Spese!C2:C&Spese!F2:F<>"",Spese!K2:K=G1))', ''],
         ],
       },
     ],

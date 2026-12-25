@@ -27,6 +27,10 @@
     "body": "sample data — edit anything you like, nothing is saved. sign in above to see your own."
   },
   "home": {
+    "upcoming": "upcoming",
+    "upcomingInfo": "kept here until you add what it really cost, and left out of every total, balance and chart until then. an estimate is only a reminder.",
+    "addCost": "add cost",
+    "confirmCost": "confirm",
     "thisMonth": "this month",
     "total": "total",
     "common": "common",
@@ -47,6 +51,8 @@
     "exportCsv": "download CSV of what's shown"
   },
   "form": {
+    "estimate": "estimate (optional)",
+    "upcoming": "cost not known yet",
     "title": "add expense",
     "editTitle": "edit expense",
     "date": "date",

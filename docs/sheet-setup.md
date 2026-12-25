@@ -85,10 +85,11 @@ monthly breakdown of overhead vs. everything else. Empty reads as `FALSE`.
 
 One row per expense:
 
-| ID | Data | Descrizione | Categoria | Pagato da | Importo (€) | Quota % A | Quota % B | Ricorrente | Note | Viaggio |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| x7k2m9qd | 03/10/2026 | lidl | Groceries | momra | 42.10 | 50 | 50 | `FALSE` | | |
-| b4n8p2wz | 14/08/2026 | fuel | Transport | mara | 61.00 | 50 | 50 | | | pian-della-mussa |
+| ID | Data | Descrizione | Categoria | Pagato da | Importo (€) | Quota % A | Quota % B | Ricorrente | Note | Viaggio | Stima (€) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| x7k2m9qd | 03/10/2026 | lidl | Groceries | momra | 42.10 | 50 | 50 | `FALSE` | | | |
+| b4n8p2wz | 14/08/2026 | fuel | Transport | mara | 61.00 | 50 | 50 | | | pian-della-mussa | |
+| t3h9w6ke | 10/01/2027 | car service | Transport | mara | | 50 | 50 | | | | 150 |
 
 | column | contents |
 | --- | --- |
@@ -96,17 +97,24 @@ One row per expense:
 | Descrizione | free text |
 | Categoria | a category's name; free text, so it can name one `Categorie` doesn't list |
 | Pagato da | the name of the participant who paid |
-| Importo (€) | the expense total |
+| Importo (€) | the expense total; **empty while the expense is upcoming** (see below) |
 | Quota % A, Quota % B | each participant's share, in percent (see `Persona` on the `Users` tab) |
 | Ricorrente | `TRUE` for a household expense that repeats every month (rent, internet) |
 | Note | free text |
 | Viaggio | the `ID` of the trip it was spent on, from the `Viaggi` tab; **empty for a household expense** |
+| Stima (€) | what an upcoming expense is expected to cost, if you know; only read while `Importo (€)` is empty |
 
 The columns to the right of these are **formulas**, never written by the app:
 each participant's share in euros, and the balance the expense leaves (positive
 when B owes A). Each formula sits once, in its column's header cell, and fills
 the column below it — so a row the app adds gets its values by itself, and a
 row removed takes nothing with it. Don't type in those columns.
+
+An expense with no `Importo (€)` is **upcoming**: planned, or its bill not in yet.
+The app keeps it pinned above the list, and neither the app nor the formulas
+here count it, whatever its `Stima (€)` says. Typing the real amount confirms
+it; the app also empties the estimate then, the sheet can leave it. An amount of
+`0` is a known cost, not an upcoming one.
 
 To add an expense by hand, type a row at the bottom, leave `ID` empty, and pick
 the trip in `Viaggio` (or leave it empty for the household). To remove one,
@@ -156,7 +164,8 @@ on it.
 Household expenses with `Ricorrente` set are recreated once a month by the
 backend: on the first of the month, each description marked recurring gets a
 fresh copy of its latest occurrence, dated that day — unless that description
-already has an entry in the month. Running it twice adds nothing. It doesn't
+already has an entry in the month. If that occurrence is still upcoming, so is
+its copy. Running it twice adds nothing. It doesn't
 apply to trips, which are time-boxed. See [server/README.md](../server/README.md)
 for the schedule.
 

@@ -12,15 +12,15 @@ const LEANDRO = 'leandro@example.com'
 
 // The sheet's own column order, with the formula columns the app never writes.
 const SPESE = [
-  'ID', 'Data', 'Descrizione', 'Categoria', 'Pagato da', 'Importo (€)', 'Quota % A', 'Quota % B', 'Ricorrente', 'Note', 'Viaggio',
+  'ID', 'Data', 'Descrizione', 'Categoria', 'Pagato da', 'Importo (€)', 'Quota % A', 'Quota % B', 'Ricorrente', 'Note', 'Viaggio', 'Stima (€)',
   'Quota A (€)', 'Quota B (€)', 'Saldo',
 ]
 const TABS: Record<string, Cell[][]> = {
   Spese: [
     SPESE,
     // a real date cell (the sheet's day count), a checkbox, an amount typed with a comma
-    ['rent0001', 46266, 'affitto', 'Alloggio', 'maria', 700, 50, 50, true, 'landlord: mr. keys', '', 350, 350, 350],
-    ['pizza001', '2026-09-12', 'pizza', 'Cibo', 'leandro', '18,5', 50, 50, false, '', '', 9.25, 9.25, -9.25],
+    ['rent0001', 46266, 'affitto', 'Alloggio', 'maria', 700, 50, 50, true, 'landlord: mr. keys', '', '', 350, 350, 350],
+    ['pizza001', '2026-09-12', 'pizza', 'Cibo', 'leandro', '18,5', 50, 50, false, '', '', '', 9.25, 9.25, -9.25],
     ['ferry001', 46185, 'traghetto', 'Trasporti', 'leandro', 120, 40, 60, '', '', 'cala-gonone'],
     ['hotel001', 46186, 'albergo', 'Alloggio', 'maria', 300, 50, 50, '', '', 'cala-gonone'],
     // typed by hand, no ID and no date yet
@@ -159,6 +159,27 @@ describe('an expense', () => {
     expect((await call('DELETE', '/expenses/pizza001', { token: leandro })).status).toBe(200)
     await settle()
     expect(sheetRow('Spese', 'pizza001')).toBeUndefined()
+  })
+})
+
+describe('an upcoming expense', () => {
+  it('is kept without an amount, its estimate in a column of its own, until the cost is in', async () => {
+    const { status, json } = await call('POST', '/expenses', {
+      token: maria,
+      body: { date: '2026-12-20', description: 'tagliando', category: 'Trasporti', payer: 'maria', amount: null, estimate: 150, splitA: 50, splitB: 50 },
+    })
+    expect(status).toBe(201)
+    const { id } = json.row
+    expect(json.row).toMatchObject({ amount: null, estimate: 150 })
+    await settle()
+    expect([cell(id, 'Importo (€)') ?? '', cell(id, 'Stima (€)')]).toEqual(['', 150])
+
+    const confirmed = await call('PATCH', `/expenses/${id}`, { token: leandro, body: { amount: 163.5, estimate: null } })
+    expect(confirmed.json.row).toMatchObject({ amount: 163.5, estimate: null })
+    await settle()
+    expect([cell(id, 'Importo (€)'), cell(id, 'Stima (€)') ?? '']).toEqual([163.5, ''])
+    expect((await call('DELETE', `/expenses/${id}`, { token: maria })).status).toBe(200)
+    await settle()
   })
 })
 

@@ -3,7 +3,7 @@ import { expensesToRecreate } from './recurring.js'
 import { nameId } from './schema.js'
 
 const expense = (fields: Partial<Parameters<typeof expensesToRecreate>[0][number]>) => ({
-  date: null, description: null, category: null, payer: null, amount: null, splitA: 50, splitB: 50, recurring: false, notes: null, trip: null,
+  date: null, description: null, category: null, payer: null, amount: null, splitA: 50, splitB: 50, recurring: false, notes: null, trip: null, estimate: null,
   ...fields,
 })
 
@@ -27,6 +27,11 @@ describe('recurring expenses', () => {
       expense({ date: '2026-09-01', description: 'internet', recurring: true }),
     ]
     expect(expensesToRecreate(expenses, '2026-10-05').map((due) => due.description)).toEqual(['internet'])
+  })
+
+  it('copies one still waiting for its cost as waiting too, with its estimate', () => {
+    const due = expensesToRecreate([expense({ date: '2026-09-01', description: 'electricity', estimate: 45, recurring: true })], '2026-10-01')
+    expect(due).toEqual([expense({ date: '2026-10-01', description: 'electricity', estimate: 45, recurring: true })])
   })
 
   it('leaves trips out: their expenses never recur, and never stand in for a household one', () => {

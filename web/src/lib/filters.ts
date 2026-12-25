@@ -91,6 +91,16 @@ export function filterExpenses(expenses: Expense[], filters: ExpenseFilterValues
 }
 
 /**
+ * The expenses still waiting for their cost, soonest first. Every filter
+ * applies but the dates: these are pinned so they aren't forgotten, and most
+ * are dated ahead, past the end of the default last 90 days.
+ */
+export function upcomingExpenses(expenses: Expense[], filters: ExpenseFilterValues, categories: Category[] = []): Expense[] {
+  return filterExpenses(expenses.filter((e) => e.upcoming), { ...filters, from: '', to: '' }, categories)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
  * For pages with a filter bar — when both `from` and `to` are absent, they
  * default to a trailing last-90-days window (see TIMEFRAME_KEYS) rather than
  * an unbounded range.

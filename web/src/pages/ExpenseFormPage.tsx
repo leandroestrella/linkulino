@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PlusIcon } from 'lucide-react'
 import {
@@ -60,6 +60,8 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
   const { t } = useTranslation()
   const { status, authorized, canWrite, participantName } = useAuth()
   const { id, tripId } = useParams<{ id?: string; tripId?: string }>()
+  // Opened from an upcoming expense's "add cost" or "confirm": its cost is what's being typed.
+  const addingCost = useSearchParams()[0].has('cost')
 
   const [participants, setParticipants] = useState<Participant[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -69,7 +71,9 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
   const [category, setCategory] = useState('')
   // Null until someone picks one (or an existing expense brings its own): the default below applies.
   const [chosenPayer, setPayer] = useState<string | null>(null)
+  // The cost, or the estimate while the expense is upcoming.
   const [amount, setAmount] = useState('')
+  const [upcoming, setUpcoming] = useState(false)
   const [splits, setSplits] = useState<Record<string, number>>({})
   const [splitMode, setSplitMode] = useState('even')
   // Hidden on a solo trip, where every expense is the traveller's. An expense
@@ -99,11 +103,14 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
         setCategories(c)
         const existing = expenses?.find((e) => e.id === id)
         if (existing) {
-          setDate(existing.date)
+          // A cost that comes in before the planned day was spent by today; kept
+          // ahead, the expense would drop out of the default last 90 days.
+          setDate(addingCost && existing.upcoming && existing.date > today() ? today() : existing.date)
           setDescription(existing.description)
           setCategory(existing.category)
           setPayer(existing.payer)
-          setAmount(String(existing.amount))
+          setAmount(String((existing.upcoming ? existing.estimate : existing.amount) ?? ''))
+          setUpcoming(existing.upcoming && !addingCost)
           setSplits(existing.splits)
           setSplitMode(matchSplitMode(existing.splits, p))
           setShowSplit(!traveller || !sameSplit(existing.splits, soloSplit(p, traveller), p))
@@ -119,7 +126,7 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
       })
       .catch(() => setLoadError(true))
       .finally(() => setLoaded(true))
-  }, [mode, id, tripId])
+  }, [mode, id, tripId, addingCost])
 
   // Worked out on render rather than set once, so it is right even if the
   // session is known only after the form has loaded.
@@ -133,10 +140,12 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
 
     const parsedAmount = Number(amount)
     if (!description.trim()) return setError(t('form.errorDescriptionRequired'))
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) return setError(t('form.errorAmountInvalid'))
+    // An estimate can be left out; a cost can't.
+    const noEstimate = upcoming && !amount.trim()
+    if (!noEstimate && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)) return setError(t('form.errorAmountInvalid'))
     if (Math.round(splitTotal) !== 100) return setError(t('form.errorSplitTotal'))
 
-    const payload = { date, description, category, payer, amount: parsedAmount, splits, recurring, notes: notes.trim() }
+    const payload = { date, description, category, payer, amount: upcoming ? 0 : parsedAmount, upcoming, estimate: upcoming && !noEstimate ? parsedAmount : null, splits, recurring, notes: notes.trim() }
     await run(
       () => (mode === 'edit' && id ? updateExpense(id, payload, tripId) : addExpense(payload, tripId)),
       () => navigate(tripId ? `/trips/${tripId}` : '/'),
@@ -297,7 +306,7 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="amount">{t('form.amount')}</Label>
+              <Label htmlFor="amount">{upcoming ? t('form.estimate') : t('form.amount')}</Label>
               <Input
                 id="amount"
                 type="number"
@@ -306,7 +315,15 @@ export function ExpenseFormPage({ mode }: { mode: 'add' | 'edit' }) {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
+                autoFocus={addingCost}
               />
+              <div className="flex items-center gap-2 pt-1">
+                <Checkbox id="upcoming" checked={upcoming} onCheckedChange={(checked) => setUpcoming(checked === true)} />
+                <Label htmlFor="upcoming" className="font-normal">
+                  {t('form.upcoming')}
+                </Label>
+                <InfoTooltip>{t('home.upcomingInfo')}</InfoTooltip>
+              </div>
             </div>
 
             {showSplit && (

@@ -27,9 +27,10 @@ function entryHref(entry: HistoryEntry): string | null {
 }
 
 /** Category/amount/date, shown after an expense's label — expenses only. */
-function entryDetail(entry: HistoryEntry): string | null {
+function entryDetail(entry: HistoryEntry, t: (key: string) => string): string | null {
   if (entry.entity !== 'expense') return null
-  return `${entry.category} · ${formatAmount(entry.amount)} · ${entry.date}`
+  const upcoming = [t('home.upcoming'), entry.estimate ? `~ ${formatAmount(entry.estimate)}` : ''].filter(Boolean).join(' ')
+  return `${entry.category} · ${entry.upcoming ? upcoming : formatAmount(entry.amount)} · ${entry.date}`
 }
 
 export function HistoryPage() {
@@ -61,7 +62,7 @@ export function HistoryPage() {
       <div className="flex flex-col gap-2">
         {entries.map((entry, i) => {
           const href = entryHref(entry)
-          const detail = entryDetail(entry)
+          const detail = entryDetail(entry, t)
           const body = (
             <CardContent className="flex flex-col gap-1 py-3">
               <p className="text-sm">
