@@ -16,10 +16,15 @@ export function downloadFile(filename: string, content: string, type: string): v
   URL.revokeObjectURL(url)
 }
 
-/** Escapes one CSV field: quoted (with doubled internal quotes) whenever it contains a comma, quote, or newline. */
+/**
+ * Escapes one CSV field: quoted (with doubled internal quotes) whenever it
+ * contains a comma, quote, or newline. A text a spreadsheet would run as a
+ * formula gets a ' in front, so it opens as the text it is; numbers, negative
+ * ones included, stay as they are.
+ */
 function csvField(value: string | number | boolean): string {
-  const s = String(value)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  const s = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value)
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 /**
