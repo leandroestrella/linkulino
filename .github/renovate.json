@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Updates pomuku's packages, and anything with a known vulnerability; the rest is updated by hand.",
+    "Pull requests go to develop, so an update is never deployed by itself."
+  ],
+  "extends": ["config:recommended"],
+  "baseBranchPatterns": ["develop"],
+  "enabledManagers": ["npm"],
+  "timezone": "Europe/Rome",
+  "semanticCommits": "disabled",
+  "osvVulnerabilityAlerts": true,
+  "packageRules": [
+    {
+      "matchPackageNames": ["*"],
+      "enabled": false
+    },
+    {
+      "description": "All of pomuku's packages move together, in web/ and server/ at once. A minor may ask for a database migration or a new sheet script, so it waits for a person.",
+      "matchPackageNames": ["@lndrstrll/pomuku-*"],
+      "enabled": true,
+      "groupName": "pomuku",
+      "separateMinorPatch": true
+    },
+    {
+      "description": "A patch asks nothing of the app: merged into develop once the checks pass.",
+      "matchPackageNames": ["@lndrstrll/pomuku-*"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    }
+  ]
+}
