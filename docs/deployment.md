@@ -51,7 +51,7 @@ Set under Settings → Secrets and variables → Actions (or with
 | --- | --- |
 | `VITE_API_URL` | the **production** Worker's address, without `/api/v1` |
 | `VITE_GOOGLE_CLIENT_ID` | the Google OAuth 2.0 Web client id |
-| `FTP_SERVER` | cPanel FTP hostname |
+| `FTP_SERVER` | the FTP server's hostname, as listed on its certificate (see below) |
 | `FTP_USERNAME` | FTP account scoped to the subdomain |
 | `FTP_PASSWORD` | that account's password |
 
@@ -60,6 +60,16 @@ every read and write needs a session of someone on the `Users` allowlist — but
 they live in secrets so the repo stays environment-agnostic. The workflow fails
 fast if either is empty, because an empty `VITE_API_URL` would silently build
 the app on its **sample data** rather than erroring.
+
+The deploy checks the FTP server's certificate, so `FTP_SERVER` has to be a name
+that certificate lists. On shared hosting that is usually the host's own name,
+not your domain, and an IP address never works: the deploy fails with
+`ERR_TLS_CERT_ALTNAME_INVALID`. To see the names, ask the server under any
+address that reaches it:
+
+```bash
+openssl s_client -connect <your domain>:21 -starttls ftp </dev/null | openssl x509 -noout -ext subjectAltName
+```
 
 The workflow installs `server/` as well as `web/`: the web app reads the
 backend's schema (`server/src/schema.ts`) for its row types.

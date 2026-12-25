@@ -75,15 +75,10 @@ jobs:
           # The action defaults to plain FTP, which would put the credentials
           # and the whole payload on the wire in the clear — so require FTPS.
           #
-          # `security` stays loose (the action's own default) because
-          # FTP_SERVER is an IP and the shared-hosting certificate doesn't
-          # list it, so `strict` fails with ERR_TLS_CERT_ALTNAME_INVALID.
-          # The connection is still fully encrypted — a passive observer on
-          # the runner→cPanel path learns nothing — but the server's identity
-          # isn't verified, so an active MITM could impersonate it. To close
-          # that too, point FTP_SERVER at the hostname the certificate is
-          # actually issued for and flip this back to `strict`:
-          #   openssl s_client -connect <host>:21 -starttls ftp </dev/null \
-          #     | openssl x509 -noout -subject -ext subjectAltName
+          # `strict` also checks that the certificate belongs to FTP_SERVER, so
+          # nobody on the way can pose as the server and collect the password.
+          # FTP_SERVER must therefore be a hostname the certificate lists, not
+          # an IP or the site's own domain: on shared hosting that is usually
+          # the host's name. See docs/deployment.md for how to find it.
           protocol: ftps
-          security: loose
+          security: strict
