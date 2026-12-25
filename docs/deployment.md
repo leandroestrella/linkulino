@@ -3,8 +3,9 @@
 Production is two things: a static build of `web/` served from a cPanel
 subdomain (`linkulino.leandroestrella.com`), published by GitHub Actions on
 every push to `master`, and the backend in `server/`, a Cloudflare Worker with
-a D1 database, deployed by hand with wrangler. The Google Sheet is kept in sync
-with the backend's database in both directions.
+a D1 database, deployed by GitHub Actions when a push to `master` touches
+`server/`. The Google Sheet is kept in sync with the backend's database in both
+directions.
 
 ## the two environments
 
@@ -31,7 +32,7 @@ no `triggers` entry.
 ## branch flow
 
 Work happens on `develop`. Merging `develop` into `master` triggers the build
-and FTP deploy of the web app:
+and FTP deploy of the web app, and the backend's deploy if `server/` changed:
 
 ```bash
 git checkout master
@@ -54,6 +55,14 @@ Set under Settings → Secrets and variables → Actions (or with
 | `FTP_SERVER` | the FTP server's hostname, as listed on its certificate (see below) |
 | `FTP_USERNAME` | FTP account scoped to the subdomain |
 | `FTP_PASSWORD` | that account's password |
+| `CLOUDFLARE_API_TOKEN` | a Cloudflare token with *Workers Scripts: Edit* and *D1: Edit* on the account |
+| `CLOUDFLARE_ACCOUNT_ID` | the account's id, from the Cloudflare dashboard or `npx wrangler whoami` |
+| `D1_DATABASE_ID`, `GOOGLE_CLIENT_ID`, `ALLOWED_ORIGINS`, `ADMIN_EMAILS`, `SHEET_ID` | the values in `server/wrangler.local.jsonc` |
+
+The last three rows are for the backend's deploy. The Worker's
+settings are secrets, not variables, because a public repo's deploy logs are
+public. The Worker's own secrets (`GOOGLE_SERVICE_ACCOUNT`, `SYNC_SECRET`) stay
+on Cloudflare, set once with `wrangler secret put`; a deploy keeps them.
 
 Neither `VITE_*` value is secret — the OAuth client id is public by design, and
 every read and write needs a session of someone on the `Users` allowlist — but
@@ -73,6 +82,18 @@ openssl s_client -connect <your domain>:21 -starttls ftp </dev/null | openssl x5
 
 The workflow installs `server/` as well as `web/`: the web app reads the
 backend's schema (`server/src/schema.ts`) for its row types.
+
+## checks and updates
+
+`.github/workflows/check.yml` type-checks, lints, tests and builds both parts on
+every push to `develop` and every pull request. It deploys nothing.
+
+With the [Renovate](https://github.com/apps/renovate) app enabled on the repo,
+`.github/renovate.json` has it open pull requests into `develop` for pomuku's
+packages and for anything with a known vulnerability. A patch of pomuku is
+merged into `develop` once the checks pass; a minor waits for a person, since it
+may ask for a database migration or a new sheet script. Nothing goes live until
+`develop` is merged into `master`.
 
 ## first-time production setup
 
@@ -270,19 +291,28 @@ should use (sometimes a full versioned path like
 
 ## shipping backend changes
 
-The workflow only deploys the web app. Backend changes go out separately — and
-to *both* environments, since each is its own Worker:
+Production deploys itself: when a merge into `master` touches `server/`,
+`.github/workflows/deployWorker.yml` type-checks and tests the backend, writes
+`wrangler.local.jsonc` from the repo's secrets, applies the database's
+migrations, and only then deploys the Worker, so a failed migration stops the
+deploy. It can also be started by hand from the repo's Actions tab.
+
+It runs next to the web app's workflow, not before it. When a new web app can't
+work with the backend still running, deploy the backend first, by hand.
+
+The development Worker is always deployed by hand:
 
 ```bash
 cd server
 npm test
 npx wrangler deploy -c wrangler.dev.local.jsonc    # development
-npm run deploy                                      # production
+npm run deploy                                      # production, when it can't wait for a merge
 ```
 
-After changing `src/schema.ts`, write the next migration and apply it to both
-databases **before** deploying the code that needs it (migrations only add, so
-the code still running is not disturbed):
+After changing `src/schema.ts`, write the next migration and apply it to the
+database **before** deploying the code that needs it (migrations only add, so
+the code still running is not disturbed). The production deploy applies it by
+itself; the last line is for a deploy by hand:
 
 ```bash
 npm run migrations

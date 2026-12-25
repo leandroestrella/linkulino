@@ -14,6 +14,7 @@ src/testing.ts         the backend as tests run it; the SPA's tests use it too
 migrations/            the database's tables, generated from the schema
 scripts/move-sheet.ts  moves a spreadsheet from the first layout (one tab per trip) to this one
 scripts/measure.mjs    CPU time and rows per request, from the deployed worker's logs
+scripts/settings-from-env.mjs  the production settings file, written from the environment for a deploy run
 ```
 
 ## What it answers
@@ -89,6 +90,10 @@ To keep development away from the real expenses, run a second instance against
 a copy of the spreadsheet: another settings file (say `wrangler.dev.local.jsonc`,
 also gitignored) with its own worker name, database and `SHEET_ID`, and without
 the `triggers` entry, passed to wrangler with `-c`.
+
+To have a merge into `master` deploy the Worker, save its settings as secrets of
+your GitHub repo: see "shipping backend changes" and "github repo secrets" in
+[docs/deployment.md](../docs/deployment.md).
 
 ### Connecting the sheet
 
